@@ -333,6 +333,12 @@ object Atlas {
                 }
             }
 
+            // 56: flat white — vanilla cloud blocks are hard-edged white squares
+            drawTile(56) { x, y, r ->
+                val dither = if ((x + y) % 7 == 0) 0.97 else 1.0
+                flat(shade(0xffffff, (0.96 + r * 0.04) * dither) and 0xFFFFFF)
+            }
+
         painted = true
     }
 

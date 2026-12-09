@@ -23,7 +23,7 @@ object CloudField {
     const val WIND_SPEED = 0.9
 
     /** Half-extent, in cells, of the grid emitted around the camera. */
-    const val VIEW_CELLS = 16
+    const val VIEW_CELLS = 10
 
     /** Fraction of grid cells that carry a cloud. */
     const val COVERAGE = 0.40

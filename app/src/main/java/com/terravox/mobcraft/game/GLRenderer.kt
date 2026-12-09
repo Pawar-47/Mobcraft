@@ -347,6 +347,10 @@ class GLRenderer(
     private var moonQuadVbo = 0
     private var cloudQuadVbo = 0
     private var cloudQuadIbo = 0
+
+    /** Upper bound of cloud cells drawn in one frame (grid side is fixed by CloudField). */
+    private val maxCloudQuads = (CloudField.VIEW_CELLS * 2 + 1) * (CloudField.VIEW_CELLS * 2 + 1)
+    private val cloudVerts = FloatArray(maxCloudQuads * 6 * 8)
     private var crackCubeVbo = 0
     private var crackCubeIbo = 0
     private var starVbo = 0
@@ -389,34 +393,19 @@ class GLRenderer(
             GL.glBufferData(GL.GL_ARRAY_BUFFER, data.size * 4, floatBuffer(data), GL.GL_STATIC_DRAW)
         }
 
-        // Flat, double-sided cloud quad: two triangles in the XZ plane, one world unit across
-        // (scaled per cloud cell), with the white cloud tile's UVs.
+        // Dynamic cloud buffer: room for every grid cell (6 verts x 8 floats each), filled per
+        // frame and drawn with a single call. Sequential indices cover the whole capacity.
         run {
-            val uv = tileUv(54)
-            val u0 = uv[0].toFloat(); val v0 = uv[1].toFloat(); val u1 = uv[2].toFloat(); val v1 = uv[3].toFloat()
-            val xs = floatArrayOf(0f, 1f, 1f, 0f)
-            val zs = floatArrayOf(0f, 0f, 1f, 1f)
-            val us = floatArrayOf(u0, u1, u1, u0)
-            val vs = floatArrayOf(v0, v0, v1, v1)
-            val order = intArrayOf(0, 1, 2, 0, 2, 3)
-            val verts = FloatArray(4 * 8)
-            for (c in 0 until 4) {
-                verts[c * 8] = xs[c]
-                verts[c * 8 + 1] = 0f
-                verts[c * 8 + 2] = zs[c]
-                verts[c * 8 + 3] = us[c]
-                verts[c * 8 + 4] = vs[c]
-                verts[c * 8 + 5] = 1f; verts[c * 8 + 6] = 1f; verts[c * 8 + 7] = 1f
-            }
-            val indices = IntArray(6) { order[it] }
             val cids = IntArray(2)
             GL.glGenBuffers(2, cids, 0)
             cloudQuadVbo = cids[0]
             cloudQuadIbo = cids[1]
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
-            GL.glBufferData(GL.GL_ARRAY_BUFFER, verts.size * 4, floatBuffer(verts), GL.GL_STATIC_DRAW)
+            GL.glBufferData(GL.GL_ARRAY_BUFFER, cloudVerts.size * 4, null, GL.GL_DYNAMIC_DRAW)
+            val indexCount = maxCloudQuads * 6
+            val indices = IntArray(indexCount) { it }
             GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, cloudQuadIbo)
-            GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER, indices.size * 4, intBuffer(indices), GL.GL_STATIC_DRAW)
+            GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER, indexCount * 4, intBuffer(indices), GL.GL_STATIC_DRAW)
         }
 
         // Crack overlay cube (24 verts with crack-tile UVs, 36 indices)
@@ -522,6 +511,12 @@ class GLRenderer(
     private fun floatBuffer(arr: FloatArray): FloatBuffer =
         ByteBuffer.allocateDirect(arr.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
             put(arr); position(0)
+        }
+
+    /** Wraps the first [count] floats of [arr] (used for the per-frame cloud buffer). */
+    private fun floatBuffer(arr: FloatArray, count: Int): FloatBuffer =
+        ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+            put(arr, 0, count); position(0)
         }
 
     private fun intBuffer(arr: IntArray): IntBuffer =
@@ -727,10 +722,31 @@ class GLRenderer(
 
         // Vanilla-style clouds: a flat layer of square blocks, slowly drifting, drawn with
         // depth writes off so terrain always wins. The previous billboard-puff implementation
-        // (deformed, fast, black squares) is gone.
-        val cloudList = ArrayList<DoubleArray>(1200)
+        // (deformed, fast, black squares) is gone. All cells go into ONE dynamic vertex buffer,
+        // so the whole cloud layer costs a single draw call per frame.
+        val cloudList = ArrayList<DoubleArray>(MAX_CLOUD_QUADS)
         CloudField.collect(game.camX, game.camZ, game.cloudTime, cloudList)
         if (cloudList.isNotEmpty()) {
+            val uv = tileUv(56)
+            val u0 = uv[0].toFloat(); val v0 = uv[1].toFloat(); val u1 = uv[2].toFloat(); val v1 = uv[3].toFloat()
+            var vi = 0
+            for (c in cloudList) {
+                val x0 = c[0].toFloat(); val z0 = c[1].toFloat()
+                val x1 = c[2].toFloat(); val z1 = c[3].toFloat()
+                val y = CloudField.ALTITUDE.toFloat()
+                val xs = floatArrayOf(x0, x1, x1, x0, x1, x0)
+                val zs = floatArrayOf(z0, z0, z1, z0, z1, z1)
+                val us = floatArrayOf(u0, u1, u1, u0, u1, u0)
+                val vs = floatArrayOf(v0, v0, v1, v0, v1, v1)
+                for (k in 0 until 6) {
+                    cloudVerts[vi++] = xs[k]
+                    cloudVerts[vi++] = y
+                    cloudVerts[vi++] = zs[k]
+                    cloudVerts[vi++] = us[k]
+                    cloudVerts[vi++] = vs[k]
+                    cloudVerts[vi++] = 1f; cloudVerts[vi++] = 1f; cloudVerts[vi++] = 1f
+                }
+            }
             GL.glUseProgram(terrainProgram)
             GL.glActiveTexture(GL.GL_TEXTURE0)
             GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
@@ -742,11 +758,13 @@ class GLRenderer(
             GL.glUniform3f(tUlightMul, cloudLight, cloudLight, cloudLight)
             GL.glUniform1f(tUalpha, if (game.enhancedShaders) 0.92f else 0.86f)
             GL.glUniform2f(tUuvOffset, 0f, 0f)
+            GL.glUniformMatrix4fv(tUvp, 1, false, vpMat.m, 0)
             GL.glEnable(GL.GL_BLEND)
             GL.glDepthMask(false)
             // Flat quads must be visible from both sides
             GL.glDisable(GL.GL_CULL_FACE)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
+            GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, vi * 4, floatBuffer(cloudVerts, vi))
             GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, cloudQuadIbo)
             GL.glEnableVertexAttribArray(tApos)
             GL.glEnableVertexAttribArray(tAuv)
@@ -754,12 +772,7 @@ class GLRenderer(
             GL.glVertexAttribPointer(tApos, 3, GL.GL_FLOAT, false, 32, 0)
             GL.glVertexAttribPointer(tAuv, 2, GL.GL_FLOAT, false, 32, 12)
             GL.glVertexAttribPointer(tAcol, 3, GL.GL_FLOAT, false, 32, 20)
-            for (c in cloudList) {
-                Mat4.composeTs(modelMat, c[0], CloudField.ALTITUDE, c[1], 1.0)
-                Mat4.multiply(tmpMat, vpMat, modelMat)
-                GL.glUniformMatrix4fv(tUvp, 1, false, tmpMat.m, 0)
-                GL.glDrawElements(GL.GL_TRIANGLES, 6, GL.GL_UNSIGNED_INT, 0)
-            }
+            GL.glDrawElements(GL.GL_TRIANGLES, vi / 8, GL.GL_UNSIGNED_INT, 0)
             GL.glDisableVertexAttribArray(tApos)
             GL.glDisableVertexAttribArray(tAuv)
             GL.glDisableVertexAttribArray(tAcol)
