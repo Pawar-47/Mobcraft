@@ -161,6 +161,8 @@ class VoxelGame(
     private var titleAngle = 0.0
     private var currentFov = BASE_FOV
 
+    fun getFov(): Double = currentFov
+
     // World
     var seed = "TERRA-409"
         private set
