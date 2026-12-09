@@ -30,60 +30,74 @@ class SfxEngine {
 
     fun isMuted(): Boolean = muted
 
+    @Volatile
+    private var disabled = false
+
     private fun ensureTrack(): AudioTrack? {
-        if (muted) return null
+        if (muted || disabled) return null
         val t = track
         if (t != null) return t
         synchronized(this) {
             if (track == null) {
-                val minBuf = AudioTrack.getMinBufferSize(
-                    SAMPLE_RATE,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                )
-                val newTrack = AudioTrack(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                    AudioFormat.Builder()
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .build(),
-                    maxOf(minBuf, 16384),
-                    AudioTrack.MODE_STREAM,
-                    0,
-                )
-                newTrack.play()
-                track = newTrack
-                val w = Thread({
-                    val buf = ShortArray(4096)
-                    while (!Thread.currentThread().isInterrupted) {
-                        val pcm = queue.poll()
-                        if (pcm == null) {
-                            try {
-                                Thread.sleep(4)
-                            } catch (e: InterruptedException) {
-                                return@Thread
+                // Audio is optional: a device that cannot open a stream must not kill the game
+                try {
+                    val minBuf = AudioTrack.getMinBufferSize(
+                        SAMPLE_RATE,
+                        AudioFormat.CHANNEL_OUT_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                    )
+                    val newTrack = AudioTrack(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                        AudioFormat.Builder()
+                            .setSampleRate(SAMPLE_RATE)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .build(),
+                        maxOf(minBuf, 16384),
+                        AudioTrack.MODE_STREAM,
+                        0,
+                    )
+                    newTrack.play()
+                    track = newTrack
+                    val w = Thread({
+                        val buf = ShortArray(4096)
+                        while (!Thread.currentThread().isInterrupted) {
+                            val pcm = queue.poll()
+                            if (pcm == null) {
+                                try {
+                                    Thread.sleep(4)
+                                } catch (e: InterruptedException) {
+                                    return@Thread
+                                }
+                                continue
                             }
-                            continue
+                            var offset = 0
+                            while (offset < pcm.size) {
+                                val n = minOf(buf.size, pcm.size - offset)
+                                System.arraycopy(pcm, offset, buf, 0, n)
+                                val written = try {
+                                    newTrack.write(buf, 0, n)
+                                } catch (e: IllegalStateException) {
+                                    -1
+                                }
+                                if (written <= 0) break
+                                offset += written
+                            }
                         }
-                        var offset = 0
-                        while (offset < pcm.size) {
-                            val n = minOf(buf.size, pcm.size - offset)
-                            System.arraycopy(pcm, offset, buf, 0, n)
-                            val written = newTrack.write(buf, 0, n)
-                            if (written <= 0) break
-                            offset += written
-                        }
-                    }
-                }, "terravox-sfx")
-                w.isDaemon = true
-                w.start()
-                writerThread = w
+                    }, "terravox-sfx")
+                    w.isDaemon = true
+                    w.start()
+                    writerThread = w
+                } catch (e: Throwable) {
+                    disabled = true
+                    track = null
+                    return null
+                }
             }
-            return track!!
+            return track
         }
     }
 

@@ -147,11 +147,8 @@ object Persistence {
                 savedAt = data.getLong("savedAt"),
                 checksum = 0,
             )
-            if (computeChecksum(serializePayload(rebuilt)) != checksum) {
-                return null // Reject corrupted save
-            }
 
-            // Full rehydration once the checksum matches
+            // Rehydrate the inventory and deltas BEFORE checksumming: the checksum covers them.
             val inventoryRaw = data.getJSONArray("inventory")
             val inventory = arrayOfNulls<InventorySlot>(inventoryRaw.length())
             for (i in 0 until inventoryRaw.length()) {
@@ -177,7 +174,8 @@ object Persistence {
                 }
                 deltas[key] = list
             }
-            SavedWorldData(
+
+            val full = SavedWorldData(
                 rebuilt.seed,
                 rebuilt.mode,
                 rebuilt.playerX,
@@ -191,6 +189,10 @@ object Persistence {
                 rebuilt.savedAt,
                 checksum,
             )
+            if (computeChecksum(serializePayload(full)) != checksum) {
+                return null // Reject corrupted save
+            }
+            full
         } catch (e: Exception) {
             null
         }
