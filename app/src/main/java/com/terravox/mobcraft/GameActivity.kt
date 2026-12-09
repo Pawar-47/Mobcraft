@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.SeekBar
+import android.widget.ScrollView
 import android.widget.TextView
 import com.terravox.mobcraft.engine.BlockId
 import com.terravox.mobcraft.engine.CRAFTING_RECIPES
@@ -111,6 +112,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         game.renderBridge = renderer
 
         buildUi()
+        setSelectedMode(GameMode.SURVIVAL)
         savedWorld = game.loadSavedWorld()
         showTitle(true)
         refreshContinueButton()
@@ -1043,9 +1045,6 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             val hasBench = game.mode == GameMode.CREATIVE || game.countOf(ItemId.CRAFT_BENCH) > 0 || game.hasNearbyBlock(BlockId.CRAFT_BENCH, 6)
             val hasSmelter = game.mode == GameMode.CREATIVE || game.countOf(ItemId.SMELTER_BLOCK) > 0 || game.hasNearbyBlock(BlockId.SMELTER, 6)
             for (recipe in CRAFTING_RECIPES) {
-                if (recipe.requiresBench && !hasBench) {
-                    // still listed, but locked
-                }
                 val craftable = (!recipe.requiresBench || hasBench) && (!recipe.requiresSmelter || hasSmelter) &&
                     recipe.ingredients.all { ing -> game.countOf(ing.item) >= ing.count }
                 val outDef = itemDef(recipe.output)!!

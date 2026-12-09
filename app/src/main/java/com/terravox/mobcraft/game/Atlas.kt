@@ -200,7 +200,7 @@ object Atlas {
                 if ((x + y * 2) % 8 == 0 && r > 0.7) flat(0x3d6e35)
                 else shade(0xbad6a7, 0.8 + r * 0.3)
             }
-            drawTile(42) { x, y ->
+            drawTile(42) { x, y, _ ->
                 if (x == 0 || x == 15 || y == 0 || y == 15) flat(0x5c6672)
                 else if ((x == 3 && y == 4) || (x == 4 && y == 3) || (x == 11 && y == 12)) blendOverBlack(0xe0f4ff, 0.92)
                 else blendOverBlack(0xb4e1f5, 0.18)
@@ -240,11 +240,16 @@ object Atlas {
         }
     }
 
-    /** Crops one atlas tile as an independent bitmap for HUD icons. */
+    private val tileCache = HashMap<Int, Bitmap>()
+
+    /** Crops one atlas tile as an independent bitmap for HUD icons (cached). */
     fun tileBitmap(atlasTile: Int): Bitmap {
+        tileCache[atlasTile]?.let { return it }
         val bmp = getBitmap()
         val tx = (atlasTile % 16) * TILE
         val ty = (atlasTile / 16) * TILE
-        return Bitmap.createBitmap(bmp, tx, ty, TILE, TILE)
+        val cropped = Bitmap.createBitmap(bmp, tx, ty, TILE, TILE)
+        tileCache[atlasTile] = cropped
+        return cropped
     }
 }

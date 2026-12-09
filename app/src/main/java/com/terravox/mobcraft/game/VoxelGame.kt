@@ -1412,7 +1412,7 @@ class VoxelGame(
 
     fun shutdown() {
         running = false
-        worker.shutdown()
+        freshWorker?.shutdown()
         sfx.release()
     }
 }

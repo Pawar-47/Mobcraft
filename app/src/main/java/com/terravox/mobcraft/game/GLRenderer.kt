@@ -3,12 +3,13 @@ package com.terravox.mobcraft.game
 import android.opengl.GLES30 as GL
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
+import com.terravox.mobcraft.engine.CHUNK_SIZE
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
 import kotlin.math.sqrt
 
 /**
