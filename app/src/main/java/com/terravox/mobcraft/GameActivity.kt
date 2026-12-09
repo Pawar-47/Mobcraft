@@ -1257,7 +1257,9 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             if (screen != "playing") return@post
             biomeText?.text = "${hud.biomeName} · ${hud.timeOfDayLabel}"
             coordsText?.text = "XYZ ${hud.x}, ${hud.y}, ${hud.z} · ${hud.fps} FPS · ${hud.loadedChunks} Chunks"
-            fpsText?.text = "Graphics: ${game.graphicsTier.name.lowercase()} · Radius ${game.renderRadius} · ${game.debugStatus()}"
+            fpsText?.text = "Graphics: ${game.graphicsTier.name.lowercase()} · Radius ${game.renderRadius} · ${game.debugStatus()}${
+                renderer.lastError?.let { " · GL ERR $it" } ?: ""
+            }"
             healthBar?.progress = hud.health
             healthBar?.visibility = if (game.mode == GameMode.SURVIVAL) View.VISIBLE else View.GONE
             hungerBar?.progress = hud.hunger

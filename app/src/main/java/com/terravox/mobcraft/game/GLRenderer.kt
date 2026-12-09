@@ -620,6 +620,22 @@ class GLRenderer(
     // ------------------------------------------------------------------ frame
 
     override fun onDrawFrame(gl: GL10?) {
+        // One bad frame must never kill the render thread (and with it, the game)
+        try {
+            drawFrameInternal()
+        } catch (t: Throwable) {
+            lastError = "${t::class.java.simpleName}: ${t.message}"
+            GL.glClearColor(0.35f, 0.02f, 0.06f, 1f)
+            GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
+        }
+    }
+
+    /** Last render-thread error, shown in the on-screen status line (null when healthy). */
+    @Volatile
+    var lastError: String? = null
+        private set
+
+    private fun drawFrameInternal() {
         val now = System.nanoTime()
         game.tick(now)
         flushUploadQueue()
