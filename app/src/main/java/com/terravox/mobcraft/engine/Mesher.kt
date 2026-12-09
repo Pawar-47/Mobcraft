@@ -175,6 +175,8 @@ private class Lighting(private val cols: ColumnNeighbors) {
 
     /** Combined light 0..1 at a mesher-space cell (lx may be -1..CHUNK_SIZE). */
     fun cellLight(lx: Int, yIdx: Int, lz: Int): Float {
+        // Faces at the world's vertical bounds sample outside the array: treat as air/void
+        if (yIdx < 0 || yIdx >= WORLD_HEIGHT) return MIN_SKY_LIGHT
         var sky: Float
         if (lx in 0 until CHUNK_SIZE && lz in 0 until CHUNK_SIZE) {
             sky = centerSky[(yIdx * CHUNK_SIZE + lz) * CHUNK_SIZE + lx]
