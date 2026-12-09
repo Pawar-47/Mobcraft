@@ -24,6 +24,25 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      # One stable signing key for every run, kept in the Actions cache. A fresh key per run
+      # would change the APK signature, which Android rejects with "App not installed" when
+      # updating an existing install.
+      - name: Restore stable signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android
+          key: android-signing-key-v1
+
+      - name: Create signing key if missing
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -keypass android -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Run unit tests
         run: gradle testDebugUnitTest --console=plain --stacktrace
 
@@ -45,12 +64,38 @@ jobs:
             ls -R app/build/test-results 2>/dev/null || true
           fi
 
-      - name: Build debug APK
+      - name: Build debug and release APKs
         run: gradle assembleDebug assembleRelease --stacktrace
+
+      # Only signed APKs are shipped: an unsigned release APK fails to install with
+      # "App not installed", which is what testers were hitting.
+      - name: Collect signed APKs
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk out/mobcraft-debug.apk
+          found_release=""
+          for f in app/build/outputs/apk/release/*.apk; do
+            case "$f" in
+              *unsigned*) ;;
+              *) cp "$f" out/mobcraft-release.apk; found_release="yes" ;;
+            esac
+          done
+          if [ -z "$found_release" ]; then
+            echo "Release APK is unsigned; shipped debug APK only"
+          fi
+          ls -l out
+
+      - name: Verify APK signatures
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for f in out/*.apk; do
+            echo "== $f"
+            "$BT/apksigner" verify --print-certs "$f"
+          done
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: mobcraft-apk
-          path: app/build/outputs/apk/**/*.apk
+          path: out/*.apk
           if-no-files-found: error

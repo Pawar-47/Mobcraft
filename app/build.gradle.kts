@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// CI keeps one stable signing key in ~/.android/debug.keystore (restored from the Actions
+// cache), so successive builds share a signature and install over each other. Without it the
+// runner generates a new key per run, which makes every update fail with "App not installed".
+val stableKeystore = File(System.getProperty("user.home"), ".android/debug.keystore")
+
 android {
     namespace = "com.terravox.mobcraft"
     compileSdk = 36
@@ -11,13 +16,28 @@ android {
         applicationId = "com.terravox.mobcraft"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
+    }
+
+    signingConfigs {
+        if (stableKeystore.exists()) {
+            create("stable") {
+                storeFile = stableKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // An unsigned release APK cannot be installed ("App not installed"): sign it too.
+            if (stableKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
         }
     }
 
