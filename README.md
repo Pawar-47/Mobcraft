@@ -23,6 +23,17 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 - Delta-only incremental persistence (block edits + player state) with checksum, auto-save.
 - Procedural synthesized SFX (footsteps, mining, breaking, placing, crafting, pickup pop).
 
+## Rendering invariants (do not break these)
+- **Atlas orientation:** tiles are addressed logically (row 0 = top) but the prototype's UVs
+  were written for a THREE.js texture uploaded with `flipY`. `GLUtils.texImage2D` uploads Android
+  bitmaps unflipped, so the atlas canvas is painted **vertically mirrored** (row order and pixels
+  inside each tile). `AtlasMapping` is the single source of truth for tile -> bitmap row -> UV;
+  `AtlasMappingTest` asserts that every sampled tile is really painted and carries its hue.
+- **Fog:** chunk vertices are column-local, so fog distance must come from the projected vertex
+  (`clip.w`), never from `distance(aPos, worldCamPos)`.
+- **Blending:** translucent passes (sky billboards, cracks, water) must enable `GL_BLEND`
+  themselves; the opaque pass leaves it disabled.
+
 ## Original world identity
 12-biome multi-noise climate, warped continentalness/erosion/ridged-peaks splines, drainage
 rivers, dual-frequency 3D caves, mineral registry (coal/copper/iron/gold/emerald/aetherite/
