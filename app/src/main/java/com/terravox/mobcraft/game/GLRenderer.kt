@@ -110,6 +110,8 @@ class GLRenderer(
     private var sunAlphaNow = 0f
     private var pSrc = 0
     private var pThreshold = 0
+    private var pApos = 0
+    private var bApos = 0
     private var pDir = 0
     private var cScene = 0
     private var cBloom = 0
@@ -484,6 +486,10 @@ class GLRenderer(
         compositeProgram = linkProgram(postVs, compositeFs)
         pSrc = GL.glGetUniformLocation(brightProgram, "uSrc")
         pThreshold = GL.glGetUniformLocation(brightProgram, "uThreshold")
+        // Each program gets its own attribute location: linking the same vertex shader three
+        // times does not guarantee identical indices, so never share one across programs.
+        pApos = GL.glGetAttribLocation(brightProgram, "aPos")
+        bApos = GL.glGetAttribLocation(blurProgram, "aPos")
         pDir = GL.glGetUniformLocation(blurProgram, "uDir")
         cScene = GL.glGetUniformLocation(compositeProgram, "uScene")
         cBloom = GL.glGetUniformLocation(compositeProgram, "uBloom")
@@ -943,7 +949,7 @@ class GLRenderer(
         GL.glBindTexture(GL.GL_TEXTURE_2D, sceneTex)
         GL.glUniform1i(pSrc, 0)
         GL.glUniform1f(pThreshold, 0.62f)
-        drawFullscreen(cApos)
+        drawFullscreen(pApos)
 
         // 2. Horizontal blur A -> B, vertical blur B -> A
         GL.glUseProgram(blurProgram)
@@ -952,12 +958,12 @@ class GLRenderer(
         GL.glActiveTexture(GL.GL_TEXTURE0)
         GL.glBindTexture(GL.GL_TEXTURE_2D, bloomTexA)
         GL.glUniform2f(pDir, 1f / bloomW, 0f)
-        drawFullscreen(cApos)
+        drawFullscreen(bApos)
 
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, bloomFboA)
         GL.glBindTexture(GL.GL_TEXTURE_2D, bloomTexB)
         GL.glUniform2f(pDir, 0f, 1f / bloomH)
-        drawFullscreen(cApos)
+        drawFullscreen(bApos)
 
         // 3. Composite to the screen
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
