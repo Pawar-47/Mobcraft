@@ -1,0 +1,250 @@
+package com.terravox.mobcraft.game
+
+import android.graphics.Bitmap
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Procedural 256x256 (16x16 tiles of 16x16 px) texture atlas — a pixel-faithful port of
+ * the prototype's canvas atlas (atlas.ts). Painted over black, fully opaque, so UI icons
+ * and GL tiles both crop from the same bitmap.
+ */
+object Atlas {
+    const val SIZE = 256
+    const val TILE = 16
+
+    /** Deterministic per-pixel hash, same constants as the prototype. */
+    private fun seededPixel(x: Int, y: Int, salt: Int): Double {
+        var n = (x + 37) * 374761393 + (y + 91) * 668265263 + salt * 1442695041
+        n = n xor (n ushr 13)
+        n *= 1274126177
+        n = n xor (n ushr 16)
+        return ((n.toLong() and 0xFFFFFFFFL)) / 4294967295.0
+    }
+
+    /** Scale each RGB channel by factor (clamped), keeping full opacity. */
+    private fun shade(rgb: Int, factor: Double): Int {
+        val r = min(255.0, ((rgb shr 16) and 255) * factor).toInt()
+        val g = min(255.0, ((rgb shr 8) and 255) * factor).toInt()
+        val b = min(255.0, (rgb and 255) * factor).toInt()
+        return (255 shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    private fun flat(rgb: Int): Int = (255 shl 24) or rgb
+
+    /** Color blended over the black canvas with the given 0..1 alpha (canvas source-over). */
+    private fun blendOverBlack(rgb: Int, alpha: Double): Int {
+        val r = (((rgb shr 16) and 255) * alpha).toInt()
+        val g = (((rgb shr 8) and 255) * alpha).toInt()
+        val b = ((rgb and 255) * alpha).toInt()
+        return (255 shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    private val pixels = IntArray(SIZE * SIZE)
+
+    private fun drawTile(tileIdx: Int, painter: (px: Int, py: Int, rand: Double) -> Int) {
+        val tx = (tileIdx % 16) * TILE
+        val ty = (tileIdx / 16) * TILE
+        for (py in 0 until TILE) {
+            for (px in 0 until TILE) {
+                pixels[ty * SIZE + tx + px] = painter(px, py, seededPixel(px, py, tileIdx + 11))
+            }
+        }
+    }
+
+    private fun drawOre(idx: Int, base: Int, speck: Int, glint: Int) {
+        drawTile(idx) { x, y, r ->
+            val cluster = (x > 2 && x < 13 && y > 2 && y < 13) &&
+                ((x + y * 3) % 5 == 0 || (x * 2 - y) % 7 == 0) && r > 0.38
+            if (cluster) {
+                if (r > 0.78) flat(glint) else flat(speck)
+            } else {
+                shade(base, 0.86 + r * 0.22)
+            }
+        }
+    }
+
+    /** Builds the atlas lazily and returns the shared bitmap. */
+    @Volatile
+    private var bitmap: Bitmap? = null
+
+    fun getBitmap(): Bitmap {
+        bitmap?.let { return it }
+        synchronized(this) {
+            bitmap?.let { return it }
+            // Black base like the prototype canvas fill
+            val black = (255 shl 24)
+            for (i in pixels.indices) pixels[i] = black
+
+            drawTile(1) { x, y, r -> shade(0x23262b, 0.72 + r * 0.45 + ((x xor y) and 1) * 0.08) }
+            drawTile(2) { _, y, r ->
+                val strata = if (y % 4 == 0 && r > 0.55) 0.88 else 1.0
+                shade(0x8c929a, (0.86 + r * 0.22) * strata)
+            }
+            drawTile(3) { x, y, r ->
+                val band = if ((x + y) % 5 == 0) 0.86 else 1.0
+                shade(0x434954, (0.84 + r * 0.24) * band)
+            }
+            drawTile(4) { _, _, r -> if (r > 0.86) flat(0x5e4028) else shade(0x7d5638, 0.85 + r * 0.28) }
+            drawTile(5) { _, _, r -> shade(0xc8d4c2, 0.85 + r * 0.22) }
+            drawTile(6) { _, y, r ->
+                val edge = 3 + (if (r > 0.65) 1 else 0)
+                if (y < edge) shade(0x68a34f, 0.88 + r * 0.2)
+                else shade(0x7d5638, 0.84 + r * 0.28)
+            }
+            drawTile(7) { x, y, r ->
+                val ripple = sin((x + y * 0.5) * 0.65) * 0.04
+                shade(0xe5cf8e, 0.9 + r * 0.14 + ripple)
+            }
+            drawTile(8) { _, _, r -> shade(0xd4b172, 0.88 + r * 0.18) }
+            drawTile(9) { _, y, r ->
+                val layer = when {
+                    y % 5 == 0 -> 0.85
+                    y % 3 == 0 -> 1.05
+                    else -> 0.96
+                }
+                shade(0xcfab6d, layer * (0.9 + r * 0.14))
+            }
+            drawTile(10) { _, _, r -> shade(0xf0f6fc, 0.92 + r * 0.08) }
+            drawTile(11) { _, y, r ->
+                if (y < 4 + (if (r > 0.5) 1 else 0)) flat(0xeef5fc)
+                else shade(0x7d5638, 0.84 + r * 0.25)
+            }
+            drawTile(12) { x, y, r ->
+                val glint = if (x + y == 15 || x + y == 10) 1.15 else 1.0
+                shade(0x8ccbf2, min(1.12, (0.88 + r * 0.18) * glint))
+            }
+            drawTile(13) { _, _, r -> shade(0x9ba5b4, 0.88 + r * 0.18) }
+            drawTile(14) { x, y, r ->
+                val pebble = if ((x * 3 + y * 5) % 7 == 0) 1.18 else 0.85
+                shade(0x7d7873, pebble * (0.85 + r * 0.22))
+            }
+            drawTile(15) { x, y, r ->
+                val wave = sin(x * 0.7 + y * 0.5) * 0.08
+                shade(0x60b4f0, 0.9 + r * 0.12 + wave)
+            }
+
+            drawTile(16) { x, _, r -> shade(0x6b482b, (if (x % 3 == 0) 0.82 else 1.0) * (0.88 + r * 0.22)) }
+            drawTile(17) { x, y, r ->
+                val d = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
+                if (d > 6.5) flat(0x5c3c22)
+                else shade(0xb88e5e, if (d % 2.4 < 1.1) 0.88 else 1.02 + r * 0.08)
+            }
+            drawTile(18) { x, y, r ->
+                if ((x + y * 2) % 7 == 0 && r > 0.65) flat(0x56684f)
+                else shade(0xcbd9c2, 0.78 + r * 0.34)
+            }
+            drawTile(19) { x, _, r -> shade(0x4f3522, (if (x % 4 == 0) 0.8 else 1.0) * (0.86 + r * 0.24)) }
+            drawTile(20) { x, y, r ->
+                if (sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5)) > 6.5) flat(0x422c1b)
+                else shade(0x9e744b, 0.9 + r * 0.14)
+            }
+            drawTile(21) { x, y, r -> shade(0xa8c4b0, (if ((x xor y) and 1 == 1) 0.82 else 1.0) * (0.82 + r * 0.28)) }
+            drawTile(22) { x, _, r -> shade(0x6d5d4f, (if (x % 3 == 1) 0.85 else 1.02) * (0.88 + r * 0.18)) }
+            drawTile(23) { x, y, r ->
+                if (sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5)) > 6.5) flat(0x594b3f)
+                else shade(0xc46d45, 0.9 + r * 0.14)
+            }
+
+            drawOre(24, 0x8c929a, 0x222428, 0x3c4048) // Coal
+            drawOre(25, 0x8c929a, 0xcf6e42, 0x52b89b) // Copper
+            drawOre(26, 0x8c929a, 0xc9a48d, 0xebd2c1) // Iron
+            drawOre(27, 0x8c929a, 0xe8b62c, 0xffe878) // Gold
+            drawOre(28, 0x434954, 0x22d3ee, 0xa5f3fc) // Aetherite Crystal
+            drawOre(29, 0x434954, 0x38bdf8, 0xe0f2fe) // Diamond
+
+            drawTile(30) { x, y, r ->
+                val seam = y % 4 == 0 || (x == 8 && (y / 4) % 2 == 0)
+                if (seam) flat(0x7a522d) else shade(0xb88752, 0.9 + r * 0.15)
+            }
+            drawTile(31) { x, y, r ->
+                val mortar = (x % 5 == 0 && y % 4 < 3) || y % 4 == 0
+                if (mortar) flat(0x575c63) else shade(0x828891, 0.84 + r * 0.25)
+            }
+            drawTile(32) { x, y, r ->
+                if (x == 0 || x == 15 || y == 0 || y == 15) flat(0x6b4523)
+                else if (x % 5 == 0 || y % 5 == 0) flat(0x784e29)
+                else shade(0xc49058, 0.92 + r * 0.12)
+            }
+            drawTile(33) { x, y, r ->
+                if (y < 3) flat(0x6b4523)
+                else if ((x == 3 || x == 12) && y > 4) flat(0x59391c)
+                else shade(0xa87643, 0.88 + r * 0.18)
+            }
+            drawTile(34) { x, y, r ->
+                val frame = x <= 1 || x >= 14 || y <= 1 || y >= 14 || (x == 7 && (y <= 3 || y >= 12))
+                if (frame) flat(0x39424e)
+                else {
+                    val dist = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
+                    if (dist < 3.5) flat(0xc8fff8) else shade(0x2dd4bf, 0.9 + r * 0.18)
+                }
+            }
+            drawTile(35) { x, y, r ->
+                val mortar = y % 4 == 0 || (x + (y / 4) * 4) % 8 == 0
+                if (mortar) flat(0x4b524b)
+                else {
+                    val moss = if (r > 0.84) 0x5c7a4e else 0x737b73
+                    shade(moss, 0.86 + r * 0.2)
+                }
+            }
+            drawOre(36, 0x8c929a, 0x16a34a, 0x86efac) // Highland Emerald
+            drawTile(37) { _, y, r -> shade(0xc46f4e, (if (y % 4 == 0) 0.92 else 1.0) * (0.88 + r * 0.16)) }
+            drawTile(38) { _, y, r -> shade(0xa84f34, (if (y % 3 == 0) 0.88 else 1.04) * (0.88 + r * 0.16)) }
+            drawTile(39) { x, y, r -> shade(0x584930, (if ((x + y) % 5 == 0) 0.85 else 1.0) * (0.85 + r * 0.25)) }
+            drawTile(40) { x, y, r ->
+                if (sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5)) > 6.5) flat(0x453824)
+                else shade(0xa8875a, 0.9 + r * 0.14)
+            }
+            drawTile(41) { x, y, r ->
+                if ((x + y * 2) % 8 == 0 && r > 0.7) flat(0x3d6e35)
+                else shade(0xbad6a7, 0.8 + r * 0.3)
+            }
+            drawTile(42) { x, y ->
+                if (x == 0 || x == 15 || y == 0 || y == 15) flat(0x5c6672)
+                else if ((x == 3 && y == 4) || (x == 4 && y == 3) || (x == 11 && y == 12)) blendOverBlack(0xe0f4ff, 0.92)
+                else blendOverBlack(0xb4e1f5, 0.18)
+            }
+            drawTile(43) { x, y, r ->
+                if (x > 3 && x < 12 && y > 3 && y < 12) flat(0x343840)
+                else shade(0x737982, 0.88 + r * 0.18)
+            }
+            drawTile(44) { x, y, r ->
+                if (x in 4..11 && y in 7..13) {
+                    if (y >= 10) flat(0xff7b29) else flat(0x262930)
+                } else {
+                    shade(0x6f7680, 0.86 + r * 0.2)
+                }
+            }
+            drawTile(45) { x, y, r ->
+                val seam = (x % 6 == 0 && y % 5 < 4) || y % 5 == 0
+                if (seam) flat(0x6b604f) else shade(0xa8977c, 0.86 + r * 0.22)
+            }
+            drawTile(46) { x, y, r ->
+                val edge = y % 4 == 3
+                if (edge) flat(0x8f6228)
+                else shade(0xc99448, (if (x % 3 == 0) 0.9 else 1.0) * (0.88 + r * 0.18))
+            }
+            drawTile(47) { x, y, r ->
+                // Grain gaps paint nothing over the black canvas (source-over alpha 0)
+                if (x % 3 == 0) black
+                else if (y < 5) shade(0xf2cc5a, 0.9 + r * 0.18)
+                else if (y < 12) shade(0xd4a842, 0.85 + r * 0.2)
+                else shade(0x6d993d, 0.85 + r * 0.2)
+            }
+
+            val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+            bmp.setPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
+            bitmap = bmp
+            return bmp
+        }
+    }
+
+    /** Crops one atlas tile as an independent bitmap for HUD icons. */
+    fun tileBitmap(atlasTile: Int): Bitmap {
+        val bmp = getBitmap()
+        val tx = (atlasTile % 16) * TILE
+        val ty = (atlasTile / 16) * TILE
+        return Bitmap.createBitmap(bmp, tx, ty, TILE, TILE)
+    }
+}
