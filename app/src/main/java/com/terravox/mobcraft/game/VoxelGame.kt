@@ -187,6 +187,7 @@ class VoxelGame(
 
     // Chunk worker must be declared before init {} (initializers run in declaration order)
     private var freshWorker: ChunkWorker? = null
+    private var workerRebuildCooldown = 0.0
 
     // Entities
     val wildlife = WildlifeManager()
@@ -655,7 +656,10 @@ class VoxelGame(
         val w = freshWorker ?: return
         if (!w.isAlive()) {
             // Worker thread died (e.g. a device-specific fault): rebuild it and re-request all chunks
-            rebuildWorkerAndChunks()
+            if (workerRebuildCooldown <= 0.0) {
+                workerRebuildCooldown = 3.0
+                rebuildWorkerAndChunks()
+            }
             return
         }
         var drained = 0
@@ -1430,6 +1434,7 @@ class VoxelGame(
 
         if (placeCooldown > 0) placeCooldown -= dt
         if (attackCooldown > 0) attackCooldown -= dt
+        if (workerRebuildCooldown > 0) workerRebuildCooldown -= dt
 
         drainWorkerResults()
         isNightFlag = updateSkyAndSun(dt)
