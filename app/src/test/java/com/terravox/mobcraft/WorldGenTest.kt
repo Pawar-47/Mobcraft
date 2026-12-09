@@ -35,7 +35,11 @@ class WorldGenTest {
         assertEquals(CHUNK_SIZE * WORLD_HEIGHT * CHUNK_SIZE, colA.voxels.size)
         assertArrayEquals("Same seed must produce bit-identical chunks", colA.voxels, colB.voxels)
         assertArrayEquals("Same seed must produce identical biome arrays", colA.biomes, colB.biomes)
-        assertNotEquals("Different seeds must produce distinct terrain", colA.voxels.contentHashCode(), colC.voxels.contentHashCode())
+        assertNotEquals(
+            "Different seeds must produce distinct terrain",
+            colA.voxels.contentHashCode().toLong(),
+            colC.voxels.contentHashCode().toLong(),
+        )
 
         // 2. Chunk Boundary Continuity (second-difference smoothness across cx=0|1 seam)
         for (wz in -32..32) {
@@ -106,10 +110,11 @@ class WorldGenTest {
         // 4. Procedural Settlement Determinism & Structure Stamping
         val originPlan = genA.getSettlementForRegion(0, 0)
         assertTrue("Origin region (0,0) should deterministically generate a starter settlement", originPlan != null)
-        assertEquals("Settlement should spawn 4 profession settlers", 4, originPlan!!.settlers.size)
+        val plan = originPlan!!
+        assertEquals("Settlement should spawn 4 profession settlers", 4, plan.settlers.size)
 
-        val centerCx = worldToChunk(originPlan.centerX)
-        val centerCz = worldToChunk(originPlan.centerZ)
+        val centerCx = worldToChunk(plan.centerX)
+        val centerCz = worldToChunk(plan.centerZ)
         var foundVillageBlock = false
         outer@ for (dz in -1..1) {
             for (dx in -1..1) {
