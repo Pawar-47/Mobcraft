@@ -38,6 +38,8 @@ class ShaderPack(
     val dither: Float,
     /** Animated flowing water surface. */
     val animatedWater: Boolean,
+    /** Strength of the bloom/glow composite (0 = off). */
+    val bloomStrength: Float = 0f,
 )
 
 object ShaderPacks {
@@ -55,6 +57,7 @@ object ShaderPacks {
         skyTintR = 0.03f, skyTintG = 0.02f, skyTintB = 0.01f,
         waterAlpha = 0.68f, cloudBrightness = 1.05f, nightLightMul = 0.34f, sunGlow = 0.35f,
         filmic = 0.35f, vignette = 0.12f, dither = 0.006f, animatedWater = false,
+        bloomStrength = 0.10f,
     )
 
     /** Warm sunlight, cool shadows, punchy colours — the BSL-inspired look. */
@@ -64,6 +67,7 @@ object ShaderPacks {
         skyTintR = 0.07f, skyTintG = 0.03f, skyTintB = -0.02f,
         waterAlpha = 0.60f, cloudBrightness = 1.10f, nightLightMul = 0.44f, sunGlow = 0.90f,
         filmic = 0.70f, vignette = 0.22f, dither = 0.010f, animatedWater = true,
+        bloomStrength = 0.22f,
     )
 
     /** Cool, vivid, misty — turquoise grading with soft light. */
@@ -73,6 +77,7 @@ object ShaderPacks {
         skyTintR = -0.03f, skyTintG = 0.03f, skyTintB = 0.07f,
         waterAlpha = 0.56f, cloudBrightness = 0.94f, nightLightMul = 0.30f, sunGlow = 0.60f,
         filmic = 0.50f, vignette = 0.18f, dither = 0.008f, animatedWater = true,
+        bloomStrength = 0.16f,
     )
 
     /** Fully loaded preset: filmic tone mapping, vignette, dither, strong halo, flowing water. */
@@ -82,6 +87,7 @@ object ShaderPacks {
         skyTintR = 0.05f, skyTintG = 0.03f, skyTintB = 0.00f,
         waterAlpha = 0.52f, cloudBrightness = 1.15f, nightLightMul = 0.46f, sunGlow = 1.00f,
         filmic = 1.00f, vignette = 0.34f, dither = 0.012f, animatedWater = true,
+        bloomStrength = 0.30f,
     )
 
     val ALL: List<ShaderPack> = listOf(VANILLA, ENHANCED, LUMEN, AURORA, NOIR)

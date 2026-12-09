@@ -78,15 +78,52 @@ class GLRenderer(
 
     // Sky gradient program: a fullscreen pass that rebuilds the view ray per pixel
     private var skyProgram = 0
-    private var kUinvVp = 0
-    private var kUcamPos = 0
     private var kUzenith = 0
     private var kUhorizon = 0
+    private var kUhorizonY = 0
     private var kApos = 0
     private var skyQuadVbo = 0
     private var surfaceW = 1
     private var surfaceH = 1
-    private val invVpMat = Mat4()
+
+    // ---- Post-processing: scene FBO -> bright pass -> blur -> graded composite
+    private var postVsSrc = ""
+    private var brightProgram = 0
+    private var blurProgram = 0
+    private var compositeProgram = 0
+    private var sceneFbo = 0
+    private var sceneTex = 0
+    private var sceneDepthRb = 0
+    private var bloomFboA = 0
+    private var bloomTexA = 0
+    private var bloomFboB = 0
+    private var bloomTexB = 0
+    private var postW = 0
+    private var postH = 0
+    private var bloomW = 0
+    private var bloomH = 0
+    private var postReady = false
+    private var postActive = false
+    private var sunWorldX = 0.0
+    private var sunWorldY = 0.0
+    private var sunWorldZ = 0.0
+    private var sunAlphaNow = 0f
+    private var pSrc = 0
+    private var pThreshold = 0
+    private var pDir = 0
+    private var cScene = 0
+    private var cBloom = 0
+    private var cStrength = 0
+    private var cExposure = 0
+    private var cContrast = 0
+    private var cSaturation = 0
+    private var cWarmth = 0
+    private var cFilmic = 0
+    private var cVignette = 0
+    private var cDither = 0
+    private var cResolution = 0
+    private var cSunScreen = 0
+    private var cApos = 0
 
     // ---------------------------------------------------------------- geometry
 
@@ -315,22 +352,19 @@ class GLRenderer(
             }
         """.trimIndent()
 
-        // Sky gradient: rebuilds the view direction from the inverse view-projection, so the
-        // sky is a real zenith-to-horizon gradient instead of one flat clear colour.
+        // Sky gradient in SCREEN space: no matrix inverse, no per-pixel world ray. The horizon
+        // line comes from the camera pitch, so the sky can never glitch from a bad inverse.
         val skyFs = """
             precision mediump float;
-            uniform mat4 uInvVp;
-            uniform vec3 uCamPos;
             uniform vec3 uZenith;
             uniform vec3 uHorizon;
+            uniform float uHorizonY;
             varying vec2 vNdc;
             void main() {
-                vec4 farPoint = uInvVp * vec4(vNdc, 1.0, 1.0);
-                vec3 dir = normalize(farPoint.xyz / farPoint.w - uCamPos);
-                float up = clamp(dir.y, 0.0, 1.0);
-                float t = pow(up, 0.6);
+                float screenY = vNdc.y * 0.5 + 0.5;
+                float up = clamp((screenY - uHorizonY) * 2.2, 0.0, 1.0);
+                float t = pow(up, 0.65);
                 vec3 c = mix(uHorizon, uZenith, t);
-                // Soft haze band right at the horizon
                 c = mix(c, uHorizon * 1.06, (1.0 - up) * 0.35);
                 gl_FragColor = vec4(c, 1.0);
             }
@@ -351,11 +385,119 @@ class GLRenderer(
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, skyQuadVbo)
             GL.glBufferData(GL.GL_ARRAY_BUFFER, quad.size * 4, floatBuffer(quad), GL.GL_STATIC_DRAW)
         }
-        kUinvVp = GL.glGetUniformLocation(skyProgram, "uInvVp")
-        kUcamPos = GL.glGetUniformLocation(skyProgram, "uCamPos")
         kUzenith = GL.glGetUniformLocation(skyProgram, "uZenith")
         kUhorizon = GL.glGetUniformLocation(skyProgram, "uHorizon")
+        kUhorizonY = GL.glGetUniformLocation(skyProgram, "uHorizonY")
         kApos = GL.glGetAttribLocation(skyProgram, "aPos")
+
+        // ---- Post-processing programs
+        val postVs = """
+            attribute vec2 aPos;
+            varying vec2 vUv;
+            void main() {
+                vUv = aPos * 0.5 + 0.5;
+                gl_Position = vec4(aPos, 0.0, 1.0);
+            }
+        """.trimIndent()
+        postVsSrc = postVs
+
+        val brightFs = """
+            precision mediump float;
+            uniform sampler2D uSrc;
+            uniform float uThreshold;
+            varying vec2 vUv;
+            void main() {
+                vec3 c = texture2D(uSrc, vUv).rgb;
+                float l = dot(c, vec3(0.299, 0.587, 0.114));
+                float k = smoothstep(uThreshold, uThreshold + 0.30, l);
+                gl_FragColor = vec4(c * k, 1.0);
+            }
+        """.trimIndent()
+
+        val blurFs = """
+            precision mediump float;
+            uniform sampler2D uSrc;
+            uniform vec2 uDir;
+            varying vec2 vUv;
+            void main() {
+                vec3 sum = texture2D(uSrc, vUv).rgb * 0.227;
+                sum += texture2D(uSrc, vUv + uDir * 1.0).rgb * 0.316;
+                sum += texture2D(uSrc, vUv - uDir * 1.0).rgb * 0.316;
+                sum += texture2D(uSrc, vUv + uDir * 2.0).rgb * 0.070;
+                sum += texture2D(uSrc, vUv - uDir * 2.0).rgb * 0.070;
+                gl_FragColor = vec4(sum, 1.0);
+            }
+        """.trimIndent()
+
+        // Composite: god rays towards the sun, bloom, then the pack's full colour grade
+        val compositeFs = """
+            precision mediump float;
+            uniform sampler2D uScene;
+            uniform sampler2D uBloom;
+            uniform float uStrength;
+            uniform float uExposure;
+            uniform float uContrast;
+            uniform float uSaturation;
+            uniform float uWarmth;
+            uniform float uFilmic;
+            uniform float uVignette;
+            uniform float uDither;
+            uniform vec2 uResolution;
+            uniform vec3 uSunScreen;
+            varying vec2 vUv;
+            vec3 filmic(vec3 x) {
+                return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+            }
+            void main() {
+                vec3 c = texture2D(uScene, vUv).rgb;
+                if (uSunScreen.z > 0.01) {
+                    vec3 rays = vec3(0.0);
+                    vec2 delta = (uSunScreen.xy - vUv) * 0.06;
+                    vec2 uv = vUv;
+                    for (int i = 0; i < 6; i++) {
+                        uv += delta;
+                        rays += texture2D(uScene, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+                    }
+                    rays /= 6.0;
+                    float lr = dot(rays, vec3(0.299, 0.587, 0.114));
+                    c += rays * smoothstep(0.55, 1.0, lr) * uSunScreen.z * 0.55;
+                }
+                c += texture2D(uBloom, vUv).rgb * uStrength;
+                c *= uExposure;
+                float l = dot(c, vec3(0.299, 0.587, 0.114));
+                c = mix(vec3(l), c, uSaturation);
+                c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.5);
+                c.r *= 1.0 + uWarmth * 0.12;
+                c.g *= 1.0 + uWarmth * 0.02;
+                c.b *= 1.0 - uWarmth * 0.12;
+                c = mix(c, filmic(c), uFilmic);
+                vec2 q = vUv - 0.5;
+                c *= 1.0 - uVignette * dot(q, q) * 1.6;
+                float dith = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * uDither;
+                c += dith;
+                gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+            }
+        """.trimIndent()
+
+        brightProgram = linkProgram(postVs, brightFs)
+        blurProgram = linkProgram(postVs, blurFs)
+        compositeProgram = linkProgram(postVs, compositeFs)
+        pSrc = GL.glGetUniformLocation(brightProgram, "uSrc")
+        pThreshold = GL.glGetUniformLocation(brightProgram, "uThreshold")
+        pDir = GL.glGetUniformLocation(blurProgram, "uDir")
+        cScene = GL.glGetUniformLocation(compositeProgram, "uScene")
+        cBloom = GL.glGetUniformLocation(compositeProgram, "uBloom")
+        cStrength = GL.glGetUniformLocation(compositeProgram, "uStrength")
+        cExposure = GL.glGetUniformLocation(compositeProgram, "uExposure")
+        cContrast = GL.glGetUniformLocation(compositeProgram, "uContrast")
+        cSaturation = GL.glGetUniformLocation(compositeProgram, "uSaturation")
+        cWarmth = GL.glGetUniformLocation(compositeProgram, "uWarmth")
+        cFilmic = GL.glGetUniformLocation(compositeProgram, "uFilmic")
+        cVignette = GL.glGetUniformLocation(compositeProgram, "uVignette")
+        cDither = GL.glGetUniformLocation(compositeProgram, "uDither")
+        cResolution = GL.glGetUniformLocation(compositeProgram, "uResolution")
+        cSunScreen = GL.glGetUniformLocation(compositeProgram, "uSunScreen")
+        cApos = GL.glGetAttribLocation(compositeProgram, "aPos")
 
         tUvp = GL.glGetUniformLocation(terrainProgram, "uMvp")
         tUtex = GL.glGetUniformLocation(terrainProgram, "uTex")
@@ -666,36 +808,194 @@ class GLRenderer(
     /** Applies the active shader pack's colour grading to the terrain program. */
     private fun setTerrainGrading() {
         val pack = game.shaderPack()
-        GL.glUniform1f(tUexposure, pack.exposure)
-        GL.glUniform1f(tUcontrast, pack.contrast)
-        GL.glUniform1f(tUsaturation, pack.saturation)
-        GL.glUniform1f(tUwarmth, pack.warmth)
-        GL.glUniform1f(tUfilmic, pack.filmic)
-        GL.glUniform1f(tUvignette, pack.vignette)
-        GL.glUniform1f(tUdither, pack.dither)
+        // With post-processing on, grading happens once in the composite pass; doing it twice
+        // would double the contrast and saturation (which is all the old toggle effectively did).
+        val inPass = !postActive
+        GL.glUniform1f(tUexposure, if (inPass) pack.exposure else 1f)
+        GL.glUniform1f(tUcontrast, if (inPass) pack.contrast else 1f)
+        GL.glUniform1f(tUsaturation, if (inPass) pack.saturation else 1f)
+        GL.glUniform1f(tUwarmth, if (inPass) pack.warmth else 0f)
+        GL.glUniform1f(tUfilmic, if (inPass) pack.filmic else 0f)
+        GL.glUniform1f(tUvignette, if (inPass) pack.vignette else 0f)
+        GL.glUniform1f(tUdither, if (inPass) pack.dither else 0f)
         GL.glUniform2f(tUresolution, surfaceW.toFloat(), surfaceH.toFloat())
     }
 
     /** Applies the active shader pack's colour grading to the entity/viewmodel program. */
     private fun setSolidGrading() {
         val pack = game.shaderPack()
-        GL.glUniform1f(sUexposure, pack.exposure)
-        GL.glUniform1f(sUcontrast, pack.contrast)
-        GL.glUniform1f(sUsaturation, pack.saturation)
-        GL.glUniform1f(sUwarmth, pack.warmth)
-        GL.glUniform1f(sUfilmic, pack.filmic)
-        GL.glUniform1f(sUvignette, pack.vignette)
-        GL.glUniform1f(sUdither, pack.dither)
+        val inPass = !postActive
+        GL.glUniform1f(sUexposure, if (inPass) pack.exposure else 1f)
+        GL.glUniform1f(sUcontrast, if (inPass) pack.contrast else 1f)
+        GL.glUniform1f(sUsaturation, if (inPass) pack.saturation else 1f)
+        GL.glUniform1f(sUwarmth, if (inPass) pack.warmth else 0f)
+        GL.glUniform1f(sUfilmic, if (inPass) pack.filmic else 0f)
+        GL.glUniform1f(sUvignette, if (inPass) pack.vignette else 0f)
+        GL.glUniform1f(sUdither, if (inPass) pack.dither else 0f)
         GL.glUniform2f(sUresolution, surfaceW.toFloat(), surfaceH.toFloat())
+    }
+
+    // ------------------------------------------------------- post-processing
+
+    /** Creates (or recreates) the scene + bloom render targets for the current surface size. */
+    private fun ensurePostTargets(w: Int, h: Int) {
+        if (postReady && w == postW && h == postH) return
+        destroyPostTargets()
+        postW = w
+        postH = h
+        bloomW = Math.max(1, w / 4)
+        bloomH = Math.max(1, h / 4)
+        try {
+            sceneTex = createColorTexture(w, h)
+            sceneFbo = createFbo(sceneTex, withDepth = true)
+            bloomTexA = createColorTexture(bloomW, bloomH)
+            bloomFboA = createFbo(bloomTexA, withDepth = false)
+            bloomTexB = createColorTexture(bloomW, bloomH)
+            bloomFboB = createFbo(bloomTexB, withDepth = false)
+            postReady = sceneFbo != 0 && bloomFboA != 0 && bloomFboB != 0
+        } catch (t: Throwable) {
+            lastError = "post targets: ${t.message}"
+            postReady = false
+        }
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
+    }
+
+    private fun createColorTexture(w: Int, h: Int): Int {
+        val tex = IntArray(1)
+        GL.glGenTextures(1, tex, 0)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, tex[0])
+        GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA, w, h, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, null)
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MIN_FILTER, GL.GL_LINEAR)
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_LINEAR)
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE)
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, GL.GL_CLAMP_TO_EDGE)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, 0)
+        return tex[0]
+    }
+
+    private fun createFbo(colorTex: Int, withDepth: Boolean): Int {
+        val fbo = IntArray(1)
+        GL.glGenFramebuffers(1, fbo, 0)
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, fbo[0])
+        GL.glFramebufferTexture2D(GL.GL_FRAMEBUFFER, GL.GL_COLOR_ATTACHMENT0, GL.GL_TEXTURE_2D, colorTex, 0)
+        if (withDepth) {
+            val rb = IntArray(1)
+            GL.glGenRenderbuffers(1, rb, 0)
+            sceneDepthRb = rb[0]
+            GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, sceneDepthRb)
+            GL.glRenderbufferStorage(GL.GL_RENDERBUFFER, GL.GL_DEPTH_COMPONENT16, postW, postH)
+            GL.glFramebufferRenderbuffer(GL.GL_FRAMEBUFFER, GL.GL_DEPTH_ATTACHMENT, GL.GL_RENDERBUFFER, sceneDepthRb)
+        }
+        val status = GL.glCheckFramebufferStatus(GL.GL_FRAMEBUFFER)
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
+        if (status != GL.GL_FRAMEBUFFER_COMPLETE) {
+            lastError = "framebuffer incomplete: $status"
+            return 0
+        }
+        return fbo[0]
+    }
+
+    private fun destroyPostTargets() {
+        if (sceneFbo != 0) GL.glDeleteFramebuffers(1, intArrayOf(sceneFbo), 0)
+        if (bloomFboA != 0) GL.glDeleteFramebuffers(1, intArrayOf(bloomFboA), 0)
+        if (bloomFboB != 0) GL.glDeleteFramebuffers(1, intArrayOf(bloomFboB), 0)
+        if (sceneTex != 0) GL.glDeleteTextures(1, intArrayOf(sceneTex), 0)
+        if (bloomTexA != 0) GL.glDeleteTextures(1, intArrayOf(bloomTexA), 0)
+        if (bloomTexB != 0) GL.glDeleteTextures(1, intArrayOf(bloomTexB), 0)
+        if (sceneDepthRb != 0) GL.glDeleteRenderbuffers(1, intArrayOf(sceneDepthRb), 0)
+        sceneFbo = 0; bloomFboA = 0; bloomFboB = 0
+        sceneTex = 0; bloomTexA = 0; bloomTexB = 0; sceneDepthRb = 0
+        postReady = false
+        postW = 0; postH = 0
+    }
+
+    /** Draws the fullscreen triangle with the given position attribute location. */
+    private fun drawFullscreen(attrib: Int) {
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, skyQuadVbo)
+        GL.glEnableVertexAttribArray(attrib)
+        GL.glVertexAttribPointer(attrib, 2, GL.GL_FLOAT, false, 8, 0)
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3)
+        GL.glDisableVertexAttribArray(attrib)
+    }
+
+    /** Projects a world point to screen UV, or null when behind the camera. */
+    private fun projectToScreen(x: Double, y: Double, z: Double): DoubleArray? {
+        val m = vpMat.m
+        val cx = m[0] * x + m[4] * y + m[8] * z + m[12]
+        val cy = m[1] * x + m[5] * y + m[9] * z + m[13]
+        val cw = m[3] * x + m[7] * y + m[11] * z + m[15]
+        if (cw <= 0.0001) return null
+        return doubleArrayOf(cx / cw * 0.5 + 0.5, cy / cw * 0.5 + 0.5)
+    }
+
+    /** Bright pass, two-pass blur, then the graded composite to the screen. */
+    private fun runPostProcess(sunX: Double, sunY: Double, sunAlpha: Float) {
+        val pack = game.shaderPack()
+        GL.glDisable(GL.GL_DEPTH_TEST)
+        GL.glDisable(GL.GL_BLEND)
+        GL.glDepthMask(false)
+
+        // 1. Bright pass -> bloom A
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, bloomFboA)
+        GL.glViewport(0, 0, bloomW, bloomH)
+        GL.glUseProgram(brightProgram)
+        GL.glActiveTexture(GL.GL_TEXTURE0)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, sceneTex)
+        GL.glUniform1i(pSrc, 0)
+        GL.glUniform1f(pThreshold, 0.62f)
+        drawFullscreen(cApos)
+
+        // 2. Horizontal blur A -> B, vertical blur B -> A
+        GL.glUseProgram(blurProgram)
+        GL.glUniform1i(pSrc, 0)
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, bloomFboB)
+        GL.glActiveTexture(GL.GL_TEXTURE0)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, bloomTexA)
+        GL.glUniform2f(pDir, 1f / bloomW, 0f)
+        drawFullscreen(cApos)
+
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, bloomFboA)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, bloomTexB)
+        GL.glUniform2f(pDir, 0f, 1f / bloomH)
+        drawFullscreen(cApos)
+
+        // 3. Composite to the screen
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
+        GL.glViewport(0, 0, surfaceW, surfaceH)
+        GL.glUseProgram(compositeProgram)
+        GL.glActiveTexture(GL.GL_TEXTURE0)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, sceneTex)
+        GL.glUniform1i(cScene, 0)
+        GL.glActiveTexture(GL.GL_TEXTURE1)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, bloomTexA)
+        GL.glUniform1i(cBloom, 1)
+        GL.glActiveTexture(GL.GL_TEXTURE0)
+        GL.glUniform1f(cStrength, pack.bloomStrength)
+        GL.glUniform1f(cExposure, pack.exposure)
+        GL.glUniform1f(cContrast, pack.contrast)
+        GL.glUniform1f(cSaturation, pack.saturation)
+        GL.glUniform1f(cWarmth, pack.warmth)
+        GL.glUniform1f(cFilmic, pack.filmic)
+        GL.glUniform1f(cVignette, pack.vignette)
+        GL.glUniform1f(cDither, pack.dither)
+        GL.glUniform2f(cResolution, surfaceW.toFloat(), surfaceH.toFloat())
+        val glow = sunAlpha * pack.sunGlow
+        val sunScreen = if (glow > 0.01f) projectToScreen(sunX, sunY, game.camZ) else null
+        if (sunScreen != null && sunScreen[0] in -0.4..1.4 && sunScreen[1] in -0.4..1.4) {
+            GL.glUniform3f(cSunScreen, sunScreen[0].toFloat(), sunScreen[1].toFloat(), glow)
+        } else {
+            GL.glUniform3f(cSunScreen, 0f, 0f, 0f)
+        }
+        drawFullscreen(cApos)
+
+        GL.glEnable(GL.GL_DEPTH_TEST)
+        GL.glDepthMask(true)
     }
 
     /** Draws the gradient sky (replaces the flat clear colour). */
     private fun drawSkyGradient() {
         if (skyProgram == 0) return
-        if (!Mat4.invert(invVpMat, vpMat)) return
         GL.glUseProgram(skyProgram)
-        GL.glUniformMatrix4fv(kUinvVp, 1, false, invVpMat.m, 0)
-        GL.glUniform3f(kUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
         GL.glUniform3f(kUzenith, game.skyR, game.skyG, game.skyB)
         // Horizon is the sky colour lifted towards a soft haze
         GL.glUniform3f(
@@ -704,6 +1004,11 @@ class GLRenderer(
             (game.skyG + (1f - game.skyG) * 0.42f),
             (game.skyB + (1f - game.skyB) * 0.30f),
         )
+        val horizonY = SkyGradient.horizonScreenY(
+            Math.toRadians(game.pitch),
+            Math.toRadians(game.getFov()),
+        )
+        GL.glUniform1f(kUhorizonY, horizonY.toFloat())
         GL.glDisable(GL.GL_DEPTH_TEST)
         GL.glDepthMask(false)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, skyQuadVbo)
@@ -858,12 +1163,24 @@ class GLRenderer(
         game.tick(now)
         flushUploadQueue()
 
+        // When post-processing is available, the whole scene renders into an offscreen target so
+        // bloom and the graded composite can be applied once at the end of the frame.
+        ensurePostTargets(surfaceW, surfaceH)
+        postActive = postReady
+        if (postActive) {
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, sceneFbo)
+            GL.glViewport(0, 0, postW, postH)
+        }
+
         GL.glClearColor(game.skyR, game.skyG, game.skyB, 1f)
         GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
 
         // Camera matrices
         val fovRad = Math.toRadians(game.getFov())
-        projMat.setPerspective(fovRad, game.camAspect, 0.1, 240.0)
+        // Far plane must reach the configured render distance, otherwise chunks beyond ~240
+        // blocks were clipped away no matter what the slider said.
+        val farPlane = Math.max(240.0, game.renderRadius * CHUNK_SIZE * 1.35)
+        projMat.setPerspective(fovRad, game.camAspect, 0.1, farPlane)
         viewMat.setLookAt(
             game.camX, game.camY, game.camZ,
             game.camTargetX, game.camTargetY, game.camTargetZ,
@@ -933,6 +1250,10 @@ class GLRenderer(
                 }
                 billboardMatrix(modelMat, game.camX + sunX * dist, game.camY + sunY * dist, game.camZ + 0.15 * dist, 26.0)
                 drawSkyQuad(sunQuadVbo, modelMat, sunAlpha, 1f)
+                sunWorldX = game.camX + sunX * dist
+                sunWorldY = game.camY + sunY * dist
+                sunWorldZ = game.camZ + 0.15 * dist
+                sunAlphaNow = sunAlpha
             }
             val moonAlpha = MathUtils.clamp(-sunY * 3.0 + 0.4, 0.0, 1.0).toFloat()
             if (moonAlpha > 0.01) {
@@ -1244,6 +1565,11 @@ class GLRenderer(
             drawFigure(vm, entityMat)
             GL.glDisableVertexAttribArray(sApos)
             GL.glDisableVertexAttribArray(sAnormal)
+        }
+
+        // ---- Post-processing composite to the screen (bloom, god rays, colour grade)
+        if (postActive) {
+            runPostProcess(sunWorldX, sunWorldY, sunAlphaNow)
         }
     }
 

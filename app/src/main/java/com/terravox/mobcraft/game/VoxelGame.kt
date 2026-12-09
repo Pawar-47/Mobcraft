@@ -257,6 +257,10 @@ class VoxelGame(
         const val SPRINT_FOV = 77.0
         const val STAND_EYE_HEIGHT = 1.62
         const val CROUCH_EYE_HEIGHT = 1.28
+
+        /** Render distance bounds in chunks (16 blocks each). */
+        const val MIN_RENDER_RADIUS = 2
+        const val MAX_RENDER_RADIUS = 16
     }
 
     init {
@@ -410,7 +414,7 @@ class VoxelGame(
     }
 
     fun setRenderRadius(radius: Int) {
-        renderRadius = MathUtils.clamp(radius.toDouble(), 3.0, 8.0).toInt()
+        renderRadius = MathUtils.clamp(radius.toDouble(), MIN_RENDER_RADIUS.toDouble(), MAX_RENDER_RADIUS.toDouble()).toInt()
         updateFog()
     }
 

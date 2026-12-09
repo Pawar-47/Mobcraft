@@ -696,8 +696,8 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         }
         card.addView(radiusLabel)
         val seek = SeekBar(this).apply {
-            max = 8
-            min = 3
+            max = com.terravox.mobcraft.game.VoxelGame.MAX_RENDER_RADIUS
+            min = com.terravox.mobcraft.game.VoxelGame.MIN_RENDER_RADIUS
             progress = game.renderRadius
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, value: Int, fromUser: Boolean) {
