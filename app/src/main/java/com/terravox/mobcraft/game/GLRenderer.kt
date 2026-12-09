@@ -935,7 +935,7 @@ class GLRenderer(
     }
 
     /** Bright pass, two-pass blur, then the graded composite to the screen. */
-    private fun runPostProcess(sunX: Double, sunY: Double, sunAlpha: Float) {
+    private fun runPostProcess(sunWorldX: Double, sunWorldY: Double, sunAlpha: Float) {
         val pack = game.shaderPack()
         GL.glDisable(GL.GL_DEPTH_TEST)
         GL.glDisable(GL.GL_BLEND)
@@ -986,7 +986,7 @@ class GLRenderer(
         GL.glUniform1f(cDither, pack.dither)
         GL.glUniform2f(cResolution, surfaceW.toFloat(), surfaceH.toFloat())
         val glow = sunAlpha * pack.sunGlow
-        val sunScreen = if (glow > 0.01f) projectToScreen(sunX, sunY, game.camZ) else null
+        val sunScreen = if (glow > 0.01f) projectToScreen(sunWorldX, sunWorldY, sunWorldZ) else null
         if (sunScreen != null && sunScreen[0] in -0.4..1.4 && sunScreen[1] in -0.4..1.4) {
             GL.glUniform3f(cSunScreen, sunScreen[0].toFloat(), sunScreen[1].toFloat(), glow)
         } else {
