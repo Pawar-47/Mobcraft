@@ -724,7 +724,7 @@ class GLRenderer(
         // depth writes off so terrain always wins. The previous billboard-puff implementation
         // (deformed, fast, black squares) is gone. All cells go into ONE dynamic vertex buffer,
         // so the whole cloud layer costs a single draw call per frame.
-        val cloudList = ArrayList<DoubleArray>(MAX_CLOUD_QUADS)
+        val cloudList = ArrayList<DoubleArray>(maxCloudQuads)
         CloudField.collect(game.camX, game.camZ, game.cloudTime, cloudList)
         if (cloudList.isNotEmpty()) {
             val uv = tileUv(56)
