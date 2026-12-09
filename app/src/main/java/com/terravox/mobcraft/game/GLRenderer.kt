@@ -948,7 +948,7 @@ class GLRenderer(
         GL.glActiveTexture(GL.GL_TEXTURE0)
         GL.glBindTexture(GL.GL_TEXTURE_2D, sceneTex)
         GL.glUniform1i(pSrc, 0)
-        GL.glUniform1f(pThreshold, 0.62f)
+        GL.glUniform1f(pThreshold, 0.75f)
         drawFullscreen(pApos)
 
         // 2. Horizontal blur A -> B, vertical blur B -> A
