@@ -1,0 +1,5 @@
+// Mobcraft — native Android voxel sandbox (Kotlin + OpenGL ES 3.0)
+plugins {
+    id("com.android.application") version "8.13.0" apply false
+    id("org.jetbrains.kotlin.android") version "2.2.0" apply false
+}

@@ -1,0 +1,6 @@
+{
+  "name": "TERRAVOX — Procedural Open-World Voxel Sandbox",
+  "description": "An original deterministic procedural 3D voxel sandbox prototype and native Android architecture featuring multi-noise biomes, 3D caves, mineral veins, wildlife, crafting, and delta chunk persistence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
