@@ -257,14 +257,6 @@ class VoxelGame(
         const val SPRINT_FOV = 77.0
         const val STAND_EYE_HEIGHT = 1.62
         const val CROUCH_EYE_HEIGHT = 1.28
-
-        /** Creative-mode flight speed (blocks/second), vanilla-ish. */
-        const val FLY_SPEED = 7.5
-
-        /** Vanilla walking camera bob: 1.4 blocks per cycle, 0.05 blocks of eye sway. */
-        const val BOB_CYCLE_BLOCKS = 1.4
-        const val BOB_HEIGHT = 0.05
-        const val BOB_SWAY = 0.028
     }
 
     init {
@@ -1133,12 +1125,7 @@ class VoxelGame(
             // Sustained flight: vertical speed follows the held input every frame, so releasing
             // the ascend control stops the climb immediately (the old code only reacted to a
             // jump press and left the player climbing with no way to stop).
-            val vertical = when {
-                touchJumpHeld && !touchFlyDown -> FLY_SPEED
-                touchFlyDown && !touchJumpHeld -> -FLY_SPEED
-                else -> 0.0
-            }
-            velY = vertical
+            velY = FlightControl.verticalSpeed(touchJumpHeld, touchFlyDown)
         } else if (inWater) {
             velY -= 6.5 * dt
             if (jumpBuffer > 0) {
@@ -1249,8 +1236,8 @@ class VoxelGame(
         }
 
         if (horizSpeed > 0.4 && onGround && !isCrouching) {
-            // Phase advances with distance walked, not time: one gentle cycle per BOB_CYCLE_BLOCKS
-            walkBobPhase += (horizSpeed / BOB_CYCLE_BLOCKS) * dt * Math.PI * 2
+            // Phase advances with distance walked, not time (one gentle cycle per 1.4 blocks)
+            walkBobPhase = WalkBob.advance(walkBobPhase, horizSpeed, dt, true)
         } else {
             walkBobPhase = MathUtils.damp(walkBobPhase, 0.0, 6.0, dt)
         }
@@ -1260,13 +1247,10 @@ class VoxelGame(
         val eyeZ = playerZ
 
         if (cameraMode == CameraMode.FIRST_PERSON) {
-            // Vanilla walking bob: the phase advances per block travelled (one gentle cycle per
-            // 1.4 blocks) and only sways the eye a few centimetres. It never lifts the camera the
-            // way a jump does — the old code used a large fixed-frequency sine that read as
-            // continuous jumping.
+            // Vanilla walking bob: a few centimetres of sway per step, never a jump-like lift
             val walking = onGround && horizSpeed > 0.4 && !isCrouching
-            val bobOffset = if (walking) Math.abs(sin(walkBobPhase)) * BOB_HEIGHT * 0.5 else 0.0
-            val sway = if (walking) sin(walkBobPhase) * BOB_SWAY else 0.0
+            val bobOffset = WalkBob.eyeRise(walkBobPhase, walking)
+            val sway = WalkBob.eyeSway(walkBobPhase, walking)
             camX = eyeX + cos(yaw) * sway
             camY = eyeY + bobOffset
             camZ = eyeZ - sin(yaw) * sway
