@@ -44,6 +44,10 @@ class GLRenderer(
     private var tUcontrast = 0
     private var tUsaturation = 0
     private var tUwarmth = 0
+    private var tUfilmic = 0
+    private var tUvignette = 0
+    private var tUdither = 0
+    private var tUresolution = 0
     private var tApos = 0
     private var tAuv = 0
     private var tAcol = 0
@@ -59,6 +63,10 @@ class GLRenderer(
     private var sUcontrast = 0
     private var sUsaturation = 0
     private var sUwarmth = 0
+    private var sUfilmic = 0
+    private var sUvignette = 0
+    private var sUdither = 0
+    private var sUresolution = 0
     private var sApos = 0
     private var sAnormal = 0
 
@@ -67,6 +75,18 @@ class GLRenderer(
     private var lUcolor = 0
     private var lUpointSize = 0
     private var lApos = 0
+
+    // Sky gradient program: a fullscreen pass that rebuilds the view ray per pixel
+    private var skyProgram = 0
+    private var kUinvVp = 0
+    private var kUcamPos = 0
+    private var kUzenith = 0
+    private var kUhorizon = 0
+    private var kApos = 0
+    private var skyQuadVbo = 0
+    private var surfaceW = 1
+    private var surfaceH = 1
+    private val invVpMat = Mat4()
 
     // ---------------------------------------------------------------- geometry
 
@@ -171,6 +191,10 @@ class GLRenderer(
             uniform float uContrast;
             uniform float uSaturation;
             uniform float uWarmth;
+            uniform float uFilmic;
+            uniform float uVignette;
+            uniform float uDither;
+            uniform vec2 uResolution;
             varying vec2 vUv;
             varying vec3 vCol;
             varying float vFog;
@@ -184,10 +208,20 @@ class GLRenderer(
                 c.b *= 1.0 - uWarmth * 0.12;
                 return c;
             }
+            vec3 filmic(vec3 x) {
+                return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+            }
             void main() {
                 vec4 tex = texture2D(uTex, vUv);
                 if (tex.a < 0.02) discard;
                 vec3 c = grade(tex.rgb * vCol * uLightMul);
+                c = mix(c, filmic(c), uFilmic);
+                if (uVignette > 0.001) {
+                    vec2 q = gl_FragCoord.xy / uResolution - 0.5;
+                    c *= 1.0 - uVignette * dot(q, q) * 1.6;
+                }
+                float dith = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * uDither;
+                c += dith;
                 gl_FragColor = vec4(mix(c, uFogColor, vFog), tex.a * uAlpha);
             }
         """.trimIndent()
@@ -217,6 +251,10 @@ class GLRenderer(
             uniform float uContrast;
             uniform float uSaturation;
             uniform float uWarmth;
+            uniform float uFilmic;
+            uniform float uVignette;
+            uniform float uDither;
+            uniform vec2 uResolution;
             varying vec3 vNormal;
             varying float vFog;
             vec3 grade(vec3 c) {
@@ -229,6 +267,9 @@ class GLRenderer(
                 c.b *= 1.0 - uWarmth * 0.12;
                 return c;
             }
+            vec3 filmic(vec3 x) {
+                return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+            }
             void main() {
                 vec3 n = normalize(vNormal);
                 float shade = 0.74;
@@ -238,6 +279,13 @@ class GLRenderer(
                 else if (n.x < -0.5) shade = 0.80;
                 else if (n.z > 0.5) shade = 0.92;
                 vec3 c = grade(uColor * shade * uLightMul);
+                c = mix(c, filmic(c), uFilmic);
+                if (uVignette > 0.001) {
+                    vec2 q = gl_FragCoord.xy / uResolution - 0.5;
+                    c *= 1.0 - uVignette * dot(q, q) * 1.6;
+                }
+                float dith = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * uDither;
+                c += dith;
                 gl_FragColor = vec4(mix(c, uFogColor, vFog), 1.0);
             }
         """.trimIndent()
@@ -258,9 +306,56 @@ class GLRenderer(
             void main() { gl_FragColor = uColor; }
         """.trimIndent()
 
+        val skyVs = """
+            attribute vec2 aPos;
+            varying vec2 vNdc;
+            void main() {
+                vNdc = aPos;
+                gl_Position = vec4(aPos, 0.999, 1.0);
+            }
+        """.trimIndent()
+
+        // Sky gradient: rebuilds the view direction from the inverse view-projection, so the
+        // sky is a real zenith-to-horizon gradient instead of one flat clear colour.
+        val skyFs = """
+            precision mediump float;
+            uniform mat4 uInvVp;
+            uniform vec3 uCamPos;
+            uniform vec3 uZenith;
+            uniform vec3 uHorizon;
+            varying vec2 vNdc;
+            void main() {
+                vec4 farPoint = uInvVp * vec4(vNdc, 1.0, 1.0);
+                vec3 dir = normalize(farPoint.xyz / farPoint.w - uCamPos);
+                float up = clamp(dir.y, 0.0, 1.0);
+                float t = pow(up, 0.6);
+                vec3 c = mix(uHorizon, uZenith, t);
+                // Soft haze band right at the horizon
+                c = mix(c, uHorizon * 1.06, (1.0 - up) * 0.35);
+                gl_FragColor = vec4(c, 1.0);
+            }
+        """.trimIndent()
+
         terrainProgram = linkProgram(terrainVs, terrainFs)
         solidProgram = linkProgram(solidVs, solidFs)
         lineProgram = linkProgram(lineVs, lineFs)
+        skyProgram = linkProgram(skyVs, skyFs)
+        run {
+            // Fullscreen triangle pair in clip space
+            val quad = floatArrayOf(
+                -1f, -1f, 3f, -1f, -1f, 3f,
+            )
+            val ids = IntArray(1)
+            GL.glGenBuffers(1, ids, 0)
+            skyQuadVbo = ids[0]
+            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, skyQuadVbo)
+            GL.glBufferData(GL.GL_ARRAY_BUFFER, quad.size * 4, floatBuffer(quad), GL.GL_STATIC_DRAW)
+        }
+        kUinvVp = GL.glGetUniformLocation(skyProgram, "uInvVp")
+        kUcamPos = GL.glGetUniformLocation(skyProgram, "uCamPos")
+        kUzenith = GL.glGetUniformLocation(skyProgram, "uZenith")
+        kUhorizon = GL.glGetUniformLocation(skyProgram, "uHorizon")
+        kApos = GL.glGetAttribLocation(skyProgram, "aPos")
 
         tUvp = GL.glGetUniformLocation(terrainProgram, "uMvp")
         tUtex = GL.glGetUniformLocation(terrainProgram, "uTex")
@@ -274,6 +369,10 @@ class GLRenderer(
         tUcontrast = GL.glGetUniformLocation(terrainProgram, "uContrast")
         tUsaturation = GL.glGetUniformLocation(terrainProgram, "uSaturation")
         tUwarmth = GL.glGetUniformLocation(terrainProgram, "uWarmth")
+        tUfilmic = GL.glGetUniformLocation(terrainProgram, "uFilmic")
+        tUvignette = GL.glGetUniformLocation(terrainProgram, "uVignette")
+        tUdither = GL.glGetUniformLocation(terrainProgram, "uDither")
+        tUresolution = GL.glGetUniformLocation(terrainProgram, "uResolution")
         tApos = GL.glGetAttribLocation(terrainProgram, "aPos")
         tAuv = GL.glGetAttribLocation(terrainProgram, "aUv")
         tAcol = GL.glGetAttribLocation(terrainProgram, "aCol")
@@ -288,6 +387,10 @@ class GLRenderer(
         sUcontrast = GL.glGetUniformLocation(solidProgram, "uContrast")
         sUsaturation = GL.glGetUniformLocation(solidProgram, "uSaturation")
         sUwarmth = GL.glGetUniformLocation(solidProgram, "uWarmth")
+        sUfilmic = GL.glGetUniformLocation(solidProgram, "uFilmic")
+        sUvignette = GL.glGetUniformLocation(solidProgram, "uVignette")
+        sUdither = GL.glGetUniformLocation(solidProgram, "uDither")
+        sUresolution = GL.glGetUniformLocation(solidProgram, "uResolution")
         sApos = GL.glGetAttribLocation(solidProgram, "aPos")
         sAnormal = GL.glGetAttribLocation(solidProgram, "aNormal")
 
@@ -567,6 +670,10 @@ class GLRenderer(
         GL.glUniform1f(tUcontrast, pack.contrast)
         GL.glUniform1f(tUsaturation, pack.saturation)
         GL.glUniform1f(tUwarmth, pack.warmth)
+        GL.glUniform1f(tUfilmic, pack.filmic)
+        GL.glUniform1f(tUvignette, pack.vignette)
+        GL.glUniform1f(tUdither, pack.dither)
+        GL.glUniform2f(tUresolution, surfaceW.toFloat(), surfaceH.toFloat())
     }
 
     /** Applies the active shader pack's colour grading to the entity/viewmodel program. */
@@ -576,6 +683,36 @@ class GLRenderer(
         GL.glUniform1f(sUcontrast, pack.contrast)
         GL.glUniform1f(sUsaturation, pack.saturation)
         GL.glUniform1f(sUwarmth, pack.warmth)
+        GL.glUniform1f(sUfilmic, pack.filmic)
+        GL.glUniform1f(sUvignette, pack.vignette)
+        GL.glUniform1f(sUdither, pack.dither)
+        GL.glUniform2f(sUresolution, surfaceW.toFloat(), surfaceH.toFloat())
+    }
+
+    /** Draws the gradient sky (replaces the flat clear colour). */
+    private fun drawSkyGradient() {
+        if (skyProgram == 0) return
+        if (!Mat4.invert(invVpMat, vpMat)) return
+        GL.glUseProgram(skyProgram)
+        GL.glUniformMatrix4fv(kUinvVp, 1, false, invVpMat.m, 0)
+        GL.glUniform3f(kUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
+        GL.glUniform3f(kUzenith, game.skyR, game.skyG, game.skyB)
+        // Horizon is the sky colour lifted towards a soft haze
+        GL.glUniform3f(
+            kUhorizon,
+            (game.skyR + (1f - game.skyR) * 0.45f),
+            (game.skyG + (1f - game.skyG) * 0.42f),
+            (game.skyB + (1f - game.skyB) * 0.30f),
+        )
+        GL.glDisable(GL.GL_DEPTH_TEST)
+        GL.glDepthMask(false)
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, skyQuadVbo)
+        GL.glEnableVertexAttribArray(kApos)
+        GL.glVertexAttribPointer(kApos, 2, GL.GL_FLOAT, false, 8, 0)
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3)
+        GL.glDisableVertexAttribArray(kApos)
+        GL.glEnable(GL.GL_DEPTH_TEST)
+        GL.glDepthMask(true)
     }
 
     /** Wraps the first [count] floats of [arr] (used for the per-frame cloud buffer). */
@@ -603,6 +740,8 @@ class GLRenderer(
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        surfaceW = Math.max(1, width)
+        surfaceH = Math.max(1, height)
         GL.glViewport(0, 0, width, height)
         if (height > 0) {
             game.camAspect = width.toDouble() / height.toDouble()
@@ -731,6 +870,9 @@ class GLRenderer(
             0.0, 1.0, 0.0,
         )
         Mat4.multiply(vpMat, projMat, viewMat)
+
+        // Gradient atmosphere first: it replaces the flat clear colour as the sky
+        drawSkyGradient()
 
         // ---- Sky pass (sun, moon, stars, clouds) — drawn first, depth-write off
         val sunAngle = (game.timeOfDay - 0.25) * Math.PI * 2
@@ -1045,7 +1187,14 @@ class GLRenderer(
         GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
         GL.glUniform3f(tUlightMul, game.lightMul, game.lightMul, game.lightMul)
         GL.glUniform1f(tUalpha, game.waterAlpha())
-        GL.glUniform2f(tUuvOffset, 0f, 0f)
+        if (game.shaderPack().animatedWater) {
+            // Flowing surface: slide the water tile UVs along a slow sine wave
+            val wave = Math.sin(game.cloudTime * 0.7) * 0.02
+            val wave2 = Math.cos(game.cloudTime * 0.9) * 0.015
+            GL.glUniform2f(tUuvOffset, wave.toFloat(), wave2.toFloat())
+        } else {
+            GL.glUniform2f(tUuvOffset, 0f, 0f)
+        }
         GL.glEnable(GL.GL_BLEND)
         GL.glDepthMask(false)
         for ((_, col) in columnsGl) {

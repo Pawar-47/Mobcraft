@@ -1,12 +1,12 @@
 package com.terravox.mobcraft.game
 
 /**
- * Built-in shader presets. They are deliberately chosen to look clearly different from each other
- * (the old single "Enhanced" toggle only nudged ambient light by 12%, which was invisible):
- * each pack grades the final image (exposure, contrast, saturation, warm/cool balance), tints the
- * sky, and changes water clarity, cloud brightness and how dark night gets.
- *
- * BSL-inspired, built with our own original values — no third-party shader code is used.
+ * Built-in shader presets. They are deliberately different from each other (the old single
+ * "Enhanced" toggle only nudged ambient light by 12%, which was invisible): each pack grades the
+ * final image (exposure, contrast, saturation, warm/cool balance), can apply filmic tone mapping,
+ * vignette and dither, tints the sky, and changes water clarity, cloud brightness and how dark
+ * night gets. [NOIR] is the showpiece preset — a fully loaded look inspired by the quality of
+ * premium packs such as Unbound, built entirely from our own shader code.
  */
 class ShaderPack(
     val id: String,
@@ -30,40 +30,61 @@ class ShaderPack(
     val nightLightMul: Float,
     /** 0 = no sun halo, 1 = strong halo. */
     val sunGlow: Float,
+    /** 0 = off, 1 = full filmic (ACES-like) tone mapping. */
+    val filmic: Float,
+    /** 0 = off, 0.35 = strong corner darkening. */
+    val vignette: Float,
+    /** Amplitude of the dither that removes colour banding. */
+    val dither: Float,
+    /** Animated flowing water surface. */
+    val animatedWater: Boolean,
 )
 
 object ShaderPacks {
     val VANILLA = ShaderPack(
-        "vanilla", "Vanilla",
-        1.00f, 1.00f, 1.00f, 0.00f,
-        0.00f, 0.00f, 0.00f,
-        0.76f, 1.00f, 0.30f, 0.00f,
+        id = "vanilla", label = "Vanilla",
+        exposure = 1.00f, contrast = 1.00f, saturation = 1.00f, warmth = 0.00f,
+        skyTintR = 0.00f, skyTintG = 0.00f, skyTintB = 0.00f,
+        waterAlpha = 0.76f, cloudBrightness = 1.00f, nightLightMul = 0.30f, sunGlow = 0.00f,
+        filmic = 0.00f, vignette = 0.00f, dither = 0.000f, animatedWater = false,
     )
 
     val ENHANCED = ShaderPack(
-        "enhanced", "Enhanced",
-        1.08f, 1.06f, 1.12f, 0.18f,
-        0.03f, 0.02f, 0.01f,
-        0.68f, 1.05f, 0.34f, 0.35f,
+        id = "enhanced", label = "Enhanced",
+        exposure = 1.08f, contrast = 1.06f, saturation = 1.12f, warmth = 0.18f,
+        skyTintR = 0.03f, skyTintG = 0.02f, skyTintB = 0.01f,
+        waterAlpha = 0.68f, cloudBrightness = 1.05f, nightLightMul = 0.34f, sunGlow = 0.35f,
+        filmic = 0.35f, vignette = 0.12f, dither = 0.006f, animatedWater = false,
     )
 
     /** Warm sunlight, cool shadows, punchy colours — the BSL-inspired look. */
     val LUMEN = ShaderPack(
-        "lumen", "Lumen",
-        1.16f, 1.22f, 1.30f, 0.55f,
-        0.07f, 0.03f, -0.02f,
-        0.60f, 1.10f, 0.44f, 0.90f,
+        id = "lumen", label = "Lumen",
+        exposure = 1.16f, contrast = 1.22f, saturation = 1.30f, warmth = 0.55f,
+        skyTintR = 0.07f, skyTintG = 0.03f, skyTintB = -0.02f,
+        waterAlpha = 0.60f, cloudBrightness = 1.10f, nightLightMul = 0.44f, sunGlow = 0.90f,
+        filmic = 0.70f, vignette = 0.22f, dither = 0.010f, animatedWater = true,
     )
 
     /** Cool, vivid, misty — turquoise grading with soft light. */
     val AURORA = ShaderPack(
-        "aurora", "Aurora",
-        1.05f, 1.14f, 1.38f, -0.45f,
-        -0.03f, 0.03f, 0.07f,
-        0.56f, 0.94f, 0.30f, 0.60f,
+        id = "aurora", label = "Aurora",
+        exposure = 1.05f, contrast = 1.14f, saturation = 1.38f, warmth = -0.45f,
+        skyTintR = -0.03f, skyTintG = 0.03f, skyTintB = 0.07f,
+        waterAlpha = 0.56f, cloudBrightness = 0.94f, nightLightMul = 0.30f, sunGlow = 0.60f,
+        filmic = 0.50f, vignette = 0.18f, dither = 0.008f, animatedWater = true,
     )
 
-    val ALL: List<ShaderPack> = listOf(VANILLA, ENHANCED, LUMEN, AURORA)
+    /** Fully loaded preset: filmic tone mapping, vignette, dither, strong halo, flowing water. */
+    val NOIR = ShaderPack(
+        id = "noir", label = "Noir Ultra",
+        exposure = 1.22f, contrast = 1.30f, saturation = 1.50f, warmth = 0.35f,
+        skyTintR = 0.05f, skyTintG = 0.03f, skyTintB = 0.00f,
+        waterAlpha = 0.52f, cloudBrightness = 1.15f, nightLightMul = 0.46f, sunGlow = 1.00f,
+        filmic = 1.00f, vignette = 0.34f, dither = 0.012f, animatedWater = true,
+    )
+
+    val ALL: List<ShaderPack> = listOf(VANILLA, ENHANCED, LUMEN, AURORA, NOIR)
 
     fun byIndex(index: Int): ShaderPack = if (index in ALL.indices) ALL[index] else VANILLA
 
@@ -88,5 +109,19 @@ object ShaderPacks {
         cg *= 1f + pack.warmth * 0.02f
         cb *= 1f - pack.warmth * 0.12f
         return floatArrayOf(cr, cg, cb)
+    }
+
+    /** CPU mirror of the GLSL `aces()` filmic curve, for tests. */
+    fun filmicReference(filmic: Float, r: Float, g: Float, b: Float): FloatArray {
+        fun aces(x: Float): Float {
+            val n = x * (2.51f * x + 0.03f)
+            val d = x * (2.43f * x + 0.59f) + 0.14f
+            return (n / d).coerceIn(0f, 1f)
+        }
+        return floatArrayOf(
+            r + (aces(r) - r) * filmic,
+            g + (aces(g) - g) * filmic,
+            b + (aces(b) - b) * filmic,
+        )
     }
 }
