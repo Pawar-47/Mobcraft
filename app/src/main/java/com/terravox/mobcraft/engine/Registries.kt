@@ -1,0 +1,396 @@
+package com.terravox.mobcraft.engine
+
+/** Helper: opaque ARGB color from a 0xRRGGBB int (ports the hex strings of the prototype). */
+private fun argb(hex: Long): Int = (0xFF shl 24).toLong().or(hex).toInt()
+
+object BlockId {
+    const val AIR = 0
+    const val BEDROCK = 1
+    const val STONE = 2
+    const val DEEP_SLATE = 3
+    const val DIRT = 4
+    const val MEADOW_TURF = 5
+    const val DRY_SAND = 6
+    const val SANDSTONE = 7
+    const val SNOWPACK = 8
+    const val GLACIAL_ICE = 9
+    const val CLAY = 10
+    const val GRAVEL = 11
+    const val WATER = 12
+    const val OAK_TIMBER = 13
+    const val OAK_LEAVES = 14
+    const val PINE_TIMBER = 15
+    const val PINE_LEAVES = 16
+    const val ACACIA_TIMBER = 17
+    const val ACACIA_LEAVES = 18
+    const val COAL_ORE = 19
+    const val COPPER_ORE = 20
+    const val IRON_ORE = 21
+    const val GOLD_ORE = 22
+    const val AETHERITE_ORE = 23
+    const val DIAMOND_ORE = 24
+    const val PLANKS = 25
+    const val COBBLESTONE = 26
+    const val CRAFT_BENCH = 27
+    const val AETHER_LANTERN = 28
+    const val RUIN_BRICK = 29
+    const val EMERALD_ORE = 30
+    const val TERRACOTTA = 31
+    const val RED_TERRACOTTA = 32
+    const val JUNGLE_TIMBER = 33
+    const val JUNGLE_LEAVES = 34
+    const val CLEAR_GLASS = 35
+    const val SMELTER = 36
+    const val VILLAGE_PATH = 37
+    const val THATCH_ROOF = 38
+    const val GRAIN_CROP = 39
+}
+
+object ToolTier {
+    const val HAND = 0
+    const val WOOD = 1
+    const val STONE = 2
+    const val IRON = 3
+    const val AETHERITE = 4
+}
+
+object ItemId {
+    // Block items
+    const val STONE_BLOCK = 2
+    const val DEEP_SLATE_BLOCK = 3
+    const val DIRT_BLOCK = 4
+    const val TURF_BLOCK = 5
+    const val SAND_BLOCK = 6
+    const val SANDSTONE_BLOCK = 7
+    const val SNOW_BLOCK = 8
+    const val ICE_BLOCK = 9
+    const val CLAY_BLOCK = 10
+    const val GRAVEL_BLOCK = 11
+    const val OAK_TIMBER = 13
+    const val OAK_LEAVES = 14
+    const val PINE_TIMBER = 15
+    const val PINE_LEAVES = 16
+    const val ACACIA_TIMBER = 17
+    const val ACACIA_LEAVES = 18
+    const val PLANKS = 25
+    const val COBBLESTONE = 26
+    const val CRAFT_BENCH = 27
+    const val AETHER_LANTERN = 28
+    const val RUIN_BRICK = 29
+    const val TERRACOTTA_BLOCK = 31
+    const val RED_TERRACOTTA_BLOCK = 32
+    const val JUNGLE_TIMBER = 33
+    const val JUNGLE_LEAVES = 34
+    const val CLEAR_GLASS_BLOCK = 35
+    const val SMELTER_BLOCK = 36
+    const val VILLAGE_PATH_BLOCK = 37
+    const val THATCH_ROOF_BLOCK = 38
+
+    // Raw & refined resources
+    const val COAL = 100
+    const val COPPER_CHUNK = 101
+    const val IRON_CHUNK = 102
+    const val GOLD_NUGGET = 103
+    const val AETHERITE_CRYSTAL = 104
+    const val DIAMOND_GEM = 105
+    const val STICK = 106
+    const val WILD_BERRY = 107
+    const val EMERALD_GEM = 108
+    const val COPPER_INGOT = 109
+    const val IRON_INGOT = 110
+    const val GOLD_INGOT = 111
+    const val GRAIN_BUNDLE = 112
+    const val LOAF_BREAD = 113
+
+    // Tools
+    const val WOOD_PICKAXE = 200
+    const val STONE_PICKAXE = 201
+    const val IRON_PICKAXE = 202
+    const val AETHER_PICKAXE = 203
+    const val WOOD_AXE = 204
+    const val STONE_AXE = 205
+    const val STONE_BLADE = 206
+    const val AETHER_BLADE = 207
+}
+
+object BiomeId {
+    const val OCEAN = 0
+    const val BEACH = 1
+    const val PLAINS = 2
+    const val FOREST = 3
+    const val TAIGA = 4
+    const val TUNDRA = 5
+    const val DESERT = 6
+    const val SAVANNA = 7
+    const val SWAMP = 8
+    const val PEAKS = 9
+    const val MESA = 10
+    const val JUNGLE = 11
+    const val COUNT = 12
+}
+
+class BlockDef(
+    val id: Int,
+    val name: String,
+    /** Seconds with bare hand; -1 = unbreakable */
+    val hardness: Double,
+    val preferredTool: String, // pickaxe | axe | shovel | any
+    val requiredTier: Int,
+    val dropItem: Int, // ItemId or -1
+    val dropCount: Int,
+    val isSolid: Boolean,
+    val isOpaque: Boolean,
+    val isLiquid: Boolean,
+    val emissive: Boolean,
+    /** Atlas tile indices (0..255 in the 16x16 atlas) */
+    val topTile: Int,
+    val sideTile: Int,
+    val bottomTile: Int,
+    val tintGrass: Boolean = false,
+    val tintFoliage: Boolean = false,
+    val placeableItem: Int = -1, // ItemId or -1
+)
+
+class ItemDef(
+    val id: Int,
+    val name: String,
+    val category: String, // block | resource | tool | food
+    val maxStack: Int,
+    val placesBlock: Int, // BlockId or -1
+    val toolKind: String?, // pickaxe | axe | sword
+    val toolTier: Int,
+    val miningSpeed: Double,
+    val attackDamage: Int,
+    val maxDurability: Int,
+    val hungerRestore: Int,
+    val color: Int,
+    val atlasTile: Int, // -1 = none
+)
+
+class BiomeDef(
+    val id: Int,
+    val name: String,
+    val surfaceBlock: Int,
+    val subsurfaceBlock: Int,
+    val grassTint: FloatArray, // 0..1 RGB
+    val foliageTint: FloatArray,
+    val treeDensity: Double,
+    val treeKind: String, // oak | pine | acacia | jungle | none
+    val ambientMood: String,
+)
+
+class MineralRule(
+    val blockId: Int,
+    val name: String,
+    val minY: Int,
+    val maxY: Int,
+    val veinSize: Int,
+    val veinsPerColumn: Int,
+    val hostBlock: Int,
+    val mountainBonus: Int = 0,
+    val onlyMountains: Boolean = false,
+)
+
+class Ingredient(val item: Int, val count: Int)
+
+class CraftingRecipe(
+    val id: String,
+    val output: Int,
+    val outputCount: Int,
+    val ingredients: List<Ingredient>,
+    val requiresBench: Boolean = false,
+    val requiresSmelter: Boolean = false,
+)
+
+val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls(48).also { arr ->
+    fun def(
+        id: Int, name: String, hardness: Double, tool: String, tier: Int,
+        drop: Int, dropCount: Int, solid: Boolean, opaque: Boolean, liquid: Boolean,
+        top: Int, side: Int, bottom: Int, emissive: Boolean = false,
+        tintGrass: Boolean = false, tintFoliage: Boolean = false, placeable: Int = -1,
+    ) {
+        arr[id] = BlockDef(id, name, hardness, tool, tier, drop, dropCount, solid, opaque, liquid, emissive, top, side, bottom, tintGrass, tintFoliage, placeable)
+    }
+
+    def(BlockId.AIR, "Air", 0.0, "any", ToolTier.HAND, -1, 0, false, false, false, 0, 0, 0)
+    def(BlockId.BEDROCK, "Abyssal Bedrock", -1.0, "pickaxe", ToolTier.AETHERITE, -1, 0, true, true, false, 1, 1, 1)
+    def(BlockId.STONE, "Granite Stone", 2.2, "pickaxe", ToolTier.WOOD, ItemId.COBBLESTONE, 1, true, true, false, 2, 2, 2, placeable = ItemId.STONE_BLOCK)
+    def(BlockId.DEEP_SLATE, "Basalt Slate", 3.4, "pickaxe", ToolTier.STONE, ItemId.DEEP_SLATE_BLOCK, 1, true, true, false, 3, 3, 3, placeable = ItemId.DEEP_SLATE_BLOCK)
+    def(BlockId.DIRT, "Loam Soil", 0.65, "shovel", ToolTier.HAND, ItemId.DIRT_BLOCK, 1, true, true, false, 4, 4, 4, placeable = ItemId.DIRT_BLOCK)
+    def(BlockId.MEADOW_TURF, "Meadow Turf", 0.75, "shovel", ToolTier.HAND, ItemId.DIRT_BLOCK, 1, true, true, false, 5, 6, 4, tintGrass = true, placeable = ItemId.TURF_BLOCK)
+    def(BlockId.DRY_SAND, "Dune Sand", 0.6, "shovel", ToolTier.HAND, ItemId.SAND_BLOCK, 1, true, true, false, 7, 7, 7, placeable = ItemId.SAND_BLOCK)
+    def(BlockId.SANDSTONE, "Amber Sandstone", 1.8, "pickaxe", ToolTier.WOOD, ItemId.SANDSTONE_BLOCK, 1, true, true, false, 8, 9, 8, placeable = ItemId.SANDSTONE_BLOCK)
+    def(BlockId.SNOWPACK, "Alpine Snowpack", 0.5, "shovel", ToolTier.HAND, ItemId.SNOW_BLOCK, 1, true, true, false, 10, 11, 4, placeable = ItemId.SNOW_BLOCK)
+    def(BlockId.GLACIAL_ICE, "Glacial Ice", 1.0, "pickaxe", ToolTier.HAND, ItemId.ICE_BLOCK, 1, true, true, false, 12, 12, 12, placeable = ItemId.ICE_BLOCK)
+    def(BlockId.CLAY, "River Clay", 0.85, "shovel", ToolTier.HAND, ItemId.CLAY_BLOCK, 1, true, true, false, 13, 13, 13, placeable = ItemId.CLAY_BLOCK)
+    def(BlockId.GRAVEL, "River Gravel", 0.8, "shovel", ToolTier.HAND, ItemId.GRAVEL_BLOCK, 1, true, true, false, 14, 14, 14, placeable = ItemId.GRAVEL_BLOCK)
+    def(BlockId.WATER, "Spring Water", -1.0, "any", ToolTier.HAND, -1, 0, false, false, true, 15, 15, 15)
+    def(BlockId.OAK_TIMBER, "Oak Timber", 1.5, "axe", ToolTier.HAND, ItemId.OAK_TIMBER, 1, true, true, false, 17, 16, 17, placeable = ItemId.OAK_TIMBER)
+    def(BlockId.OAK_LEAVES, "Oak Canopy", 0.35, "any", ToolTier.HAND, ItemId.WILD_BERRY, 1, true, false, false, 18, 18, 18, tintFoliage = true, placeable = ItemId.OAK_LEAVES)
+    def(BlockId.PINE_TIMBER, "Cedar Timber", 1.6, "axe", ToolTier.HAND, ItemId.PINE_TIMBER, 1, true, true, false, 20, 19, 20, placeable = ItemId.PINE_TIMBER)
+    def(BlockId.PINE_LEAVES, "Cedar Needles", 0.35, "any", ToolTier.HAND, ItemId.PINE_LEAVES, 1, true, false, false, 21, 21, 21, tintFoliage = true, placeable = ItemId.PINE_LEAVES)
+    def(BlockId.ACACIA_TIMBER, "Savanna Timber", 1.5, "axe", ToolTier.HAND, ItemId.ACACIA_TIMBER, 1, true, true, false, 23, 22, 23, placeable = ItemId.ACACIA_TIMBER)
+    def(BlockId.ACACIA_LEAVES, "Savanna Canopy", 0.35, "any", ToolTier.HAND, ItemId.ACACIA_LEAVES, 1, true, false, false, 18, 18, 18, tintFoliage = true, placeable = ItemId.ACACIA_LEAVES)
+    def(BlockId.COAL_ORE, "Coal Seam", 2.5, "pickaxe", ToolTier.WOOD, ItemId.COAL, 1, true, true, false, 24, 24, 24)
+    def(BlockId.COPPER_ORE, "Copper Vein", 2.8, "pickaxe", ToolTier.STONE, ItemId.COPPER_CHUNK, 2, true, true, false, 25, 25, 25)
+    def(BlockId.IRON_ORE, "Iron Vein", 3.2, "pickaxe", ToolTier.STONE, ItemId.IRON_CHUNK, 1, true, true, false, 26, 26, 26)
+    def(BlockId.GOLD_ORE, "Gilded Vein", 3.5, "pickaxe", ToolTier.IRON, ItemId.GOLD_NUGGET, 1, true, true, false, 27, 27, 27)
+    def(BlockId.AETHERITE_ORE, "Aetherite Crystal Vein", 3.8, "pickaxe", ToolTier.IRON, ItemId.AETHERITE_CRYSTAL, 2, true, true, false, 28, 28, 28, emissive = true)
+    def(BlockId.DIAMOND_ORE, "Prism Diamond Vein", 4.5, "pickaxe", ToolTier.IRON, ItemId.DIAMOND_GEM, 1, true, true, false, 29, 29, 29)
+    def(BlockId.PLANKS, "Milled Planks", 1.2, "axe", ToolTier.HAND, ItemId.PLANKS, 1, true, true, false, 30, 30, 30, placeable = ItemId.PLANKS)
+    def(BlockId.COBBLESTONE, "Hewn Cobble", 2.0, "pickaxe", ToolTier.WOOD, ItemId.COBBLESTONE, 1, true, true, false, 31, 31, 31, placeable = ItemId.COBBLESTONE)
+    def(BlockId.CRAFT_BENCH, "Artisan Bench", 1.4, "axe", ToolTier.HAND, ItemId.CRAFT_BENCH, 1, true, true, false, 32, 33, 30, placeable = ItemId.CRAFT_BENCH)
+    def(BlockId.AETHER_LANTERN, "Aether Lantern", 0.9, "any", ToolTier.HAND, ItemId.AETHER_LANTERN, 1, true, true, false, 34, 34, 34, emissive = true, placeable = ItemId.AETHER_LANTERN)
+    def(BlockId.RUIN_BRICK, "Ancient Ruin Masonry", 2.5, "pickaxe", ToolTier.WOOD, ItemId.RUIN_BRICK, 1, true, true, false, 35, 35, 35, placeable = ItemId.RUIN_BRICK)
+    def(BlockId.EMERALD_ORE, "Highland Emerald Vein", 3.6, "pickaxe", ToolTier.IRON, ItemId.EMERALD_GEM, 1, true, true, false, 36, 36, 36)
+    def(BlockId.TERRACOTTA, "Sunbaked Terracotta", 1.7, "pickaxe", ToolTier.WOOD, ItemId.TERRACOTTA_BLOCK, 1, true, true, false, 37, 37, 37, placeable = ItemId.TERRACOTTA_BLOCK)
+    def(BlockId.RED_TERRACOTTA, "Ochre Canyon Strata", 1.7, "pickaxe", ToolTier.WOOD, ItemId.RED_TERRACOTTA_BLOCK, 1, true, true, false, 38, 38, 38, placeable = ItemId.RED_TERRACOTTA_BLOCK)
+    def(BlockId.JUNGLE_TIMBER, "Rainforest Timber", 1.5, "axe", ToolTier.HAND, ItemId.JUNGLE_TIMBER, 1, true, true, false, 40, 39, 40, placeable = ItemId.JUNGLE_TIMBER)
+    def(BlockId.JUNGLE_LEAVES, "Tropical Canopy", 0.35, "any", ToolTier.HAND, ItemId.WILD_BERRY, 1, true, false, false, 41, 41, 41, tintFoliage = true, placeable = ItemId.JUNGLE_LEAVES)
+    def(BlockId.CLEAR_GLASS, "Framed Glass", 0.45, "any", ToolTier.HAND, ItemId.CLEAR_GLASS_BLOCK, 1, true, false, false, 42, 42, 42, placeable = ItemId.CLEAR_GLASS_BLOCK)
+    def(BlockId.SMELTER, "Ore Smelter", 2.4, "pickaxe", ToolTier.WOOD, ItemId.SMELTER_BLOCK, 1, true, true, false, 43, 44, 31, emissive = true, placeable = ItemId.SMELTER_BLOCK)
+    def(BlockId.VILLAGE_PATH, "Settlement Paver", 1.1, "shovel", ToolTier.HAND, ItemId.VILLAGE_PATH_BLOCK, 1, true, true, false, 45, 4, 4, placeable = ItemId.VILLAGE_PATH_BLOCK)
+    def(BlockId.THATCH_ROOF, "Woven Shingle Roof", 0.9, "axe", ToolTier.HAND, ItemId.THATCH_ROOF_BLOCK, 1, true, true, false, 46, 46, 30, placeable = ItemId.THATCH_ROOF_BLOCK)
+    def(BlockId.GRAIN_CROP, "Golden Grain", 0.25, "any", ToolTier.HAND, ItemId.GRAIN_BUNDLE, 2, false, false, false, 47, 47, 47)
+}
+
+fun blockDef(id: Int): BlockDef? = if (id in BLOCK_REGISTRY.indices) BLOCK_REGISTRY[id] else null
+
+val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls(256).also { arr ->
+    fun def(id: Int, name: String, category: String, maxStack: Int, color: Long, atlasTile: Int = -1, placesBlock: Int = -1) {
+        arr[id] = ItemDef(id, name, category, maxStack, placesBlock, null, 0, 0.0, 0, 0, 0, argb(color), atlasTile)
+    }
+    fun res(id: Int, name: String, maxStack: Int, color: Long, hungerRestore: Int = 0) {
+        arr[id] = ItemDef(id, name, "resource", maxStack, -1, null, 0, 0.0, 0, 0, hungerRestore, argb(color), -1)
+    }
+    fun food(id: Int, name: String, maxStack: Int, color: Long, hungerRestore: Int) {
+        arr[id] = ItemDef(id, name, "food", maxStack, -1, null, 0, 0.0, 0, 0, hungerRestore, argb(color), -1)
+    }
+    fun tool(
+        id: Int, name: String, kind: String, tier: Int, speed: Double,
+        dmg: Int, durability: Int, color: Long,
+    ) {
+        arr[id] = ItemDef(id, name, "tool", 1, -1, kind, tier, speed, dmg, durability, 0, argb(color), -1)
+    }
+
+    def(ItemId.STONE_BLOCK, "Granite Stone", "block", 64, 0x8b9198, 2, BlockId.STONE)
+    def(ItemId.DEEP_SLATE_BLOCK, "Basalt Slate", "block", 64, 0x454b54, 3, BlockId.DEEP_SLATE)
+    def(ItemId.DIRT_BLOCK, "Loam Soil", "block", 64, 0x7d5638, 4, BlockId.DIRT)
+    def(ItemId.TURF_BLOCK, "Meadow Turf", "block", 64, 0x589c47, 6, BlockId.MEADOW_TURF)
+    def(ItemId.SAND_BLOCK, "Dune Sand", "block", 64, 0xe2cc8a, 7, BlockId.DRY_SAND)
+    def(ItemId.SANDSTONE_BLOCK, "Sandstone", "block", 64, 0xcfab6d, 9, BlockId.SANDSTONE)
+    def(ItemId.SNOW_BLOCK, "Snowpack", "block", 64, 0xeef5fb, 10, BlockId.SNOWPACK)
+    def(ItemId.ICE_BLOCK, "Glacial Ice", "block", 64, 0x8cc9f0, 12, BlockId.GLACIAL_ICE)
+    def(ItemId.CLAY_BLOCK, "River Clay", "block", 64, 0x9aa4b2, 13, BlockId.CLAY)
+    def(ItemId.GRAVEL_BLOCK, "Gravel", "block", 64, 0x7c7874, 14, BlockId.GRAVEL)
+    def(ItemId.OAK_TIMBER, "Oak Timber", "block", 64, 0x6b492c, 16, BlockId.OAK_TIMBER)
+    def(ItemId.OAK_LEAVES, "Oak Canopy", "block", 64, 0x457e36, 18, BlockId.OAK_LEAVES)
+    def(ItemId.PINE_TIMBER, "Cedar Timber", "block", 64, 0x523823, 19, BlockId.PINE_TIMBER)
+    def(ItemId.PINE_LEAVES, "Cedar Needles", "block", 64, 0x2b593c, 21, BlockId.PINE_LEAVES)
+    def(ItemId.ACACIA_TIMBER, "Savanna Timber", "block", 64, 0x6b5a4d, 22, BlockId.ACACIA_TIMBER)
+    def(ItemId.ACACIA_LEAVES, "Savanna Canopy", "block", 64, 0x889436, 18, BlockId.ACACIA_LEAVES)
+    def(ItemId.PLANKS, "Milled Planks", "block", 64, 0xb58450, 30, BlockId.PLANKS)
+    def(ItemId.COBBLESTONE, "Hewn Cobble", "block", 64, 0x747980, 31, BlockId.COBBLESTONE)
+    def(ItemId.CRAFT_BENCH, "Artisan Bench", "block", 16, 0x9e6b3f, 33, BlockId.CRAFT_BENCH)
+    def(ItemId.AETHER_LANTERN, "Aether Lantern", "block", 32, 0x39e5d4, 34, BlockId.AETHER_LANTERN)
+    def(ItemId.RUIN_BRICK, "Ruin Masonry", "block", 64, 0x6b756b, 35, BlockId.RUIN_BRICK)
+    def(ItemId.TERRACOTTA_BLOCK, "Sunbaked Terracotta", "block", 64, 0xc46f4e, 37, BlockId.TERRACOTTA)
+    def(ItemId.RED_TERRACOTTA_BLOCK, "Ochre Strata", "block", 64, 0xa84f34, 38, BlockId.RED_TERRACOTTA)
+    def(ItemId.JUNGLE_TIMBER, "Rainforest Timber", "block", 64, 0x584930, 39, BlockId.JUNGLE_TIMBER)
+    def(ItemId.JUNGLE_LEAVES, "Tropical Canopy", "block", 64, 0x2b8a3e, 41, BlockId.JUNGLE_LEAVES)
+    def(ItemId.CLEAR_GLASS_BLOCK, "Framed Glass", "block", 64, 0xbde6f5, 42, BlockId.CLEAR_GLASS)
+    def(ItemId.SMELTER_BLOCK, "Ore Smelter", "block", 16, 0x696e75, 44, BlockId.SMELTER)
+    def(ItemId.VILLAGE_PATH_BLOCK, "Settlement Paver", "block", 64, 0x9e8f75, 45, BlockId.VILLAGE_PATH)
+    def(ItemId.THATCH_ROOF_BLOCK, "Woven Shingles", "block", 64, 0xc99448, 46, BlockId.THATCH_ROOF)
+
+    res(ItemId.COAL, "Coal", 64, 0x24262b)
+    res(ItemId.COPPER_CHUNK, "Raw Copper", 64, 0xd47448)
+    res(ItemId.IRON_CHUNK, "Raw Iron", 64, 0xc4a693)
+    res(ItemId.GOLD_NUGGET, "Gilded Gold", 64, 0xf2c138)
+    res(ItemId.AETHERITE_CRYSTAL, "Aetherite Shard", 64, 0x38e8d6)
+    res(ItemId.DIAMOND_GEM, "Prism Diamond", 64, 0x68e8ff)
+    res(ItemId.STICK, "Timber Dowel", 64, 0x9c7144)
+    food(ItemId.WILD_BERRY, "Foraged Berry", 32, 0xd94862, 4)
+    res(ItemId.EMERALD_GEM, "Trade Emerald", 64, 0x2ee574)
+    res(ItemId.COPPER_INGOT, "Copper Ingot", 64, 0xe08253)
+    res(ItemId.IRON_INGOT, "Iron Ingot", 64, 0xdce4ec)
+    res(ItemId.GOLD_INGOT, "Gold Ingot", 64, 0xffd24d)
+    res(ItemId.GRAIN_BUNDLE, "Golden Grain", 64, 0xe2bc54)
+    food(ItemId.LOAF_BREAD, "Hearth Loaf", 32, 0xd19248, 8)
+
+    tool(ItemId.WOOD_PICKAXE, "Timber Pickaxe", "pickaxe", ToolTier.WOOD, 2.5, 3, 60, 0xb58450)
+    tool(ItemId.STONE_PICKAXE, "Cobble Pickaxe", "pickaxe", ToolTier.STONE, 4.5, 4, 140, 0x8d949c)
+    tool(ItemId.IRON_PICKAXE, "Forged Iron Pickaxe", "pickaxe", ToolTier.IRON, 7.5, 5, 280, 0xdce4ec)
+    tool(ItemId.AETHER_PICKAXE, "Aetherite Pickaxe", "pickaxe", ToolTier.AETHERITE, 12.0, 6, 600, 0x39e5d4)
+    tool(ItemId.WOOD_AXE, "Timber Hatchet", "axe", ToolTier.WOOD, 2.8, 4, 60, 0xb58450)
+    tool(ItemId.STONE_AXE, "Cobble Axe", "axe", ToolTier.STONE, 4.8, 5, 140, 0x8d949c)
+    tool(ItemId.STONE_BLADE, "Hewn Blade", "sword", ToolTier.STONE, 2.0, 7, 140, 0x9ba4ad)
+    tool(ItemId.AETHER_BLADE, "Aetherite Sabre", "sword", ToolTier.AETHERITE, 3.0, 12, 450, 0x39e5d4)
+}
+
+fun itemDef(id: Int): ItemDef? = if (id in ITEM_REGISTRY.indices) ITEM_REGISTRY[id] else null
+
+val BIOME_REGISTRY: Array<BiomeDef> = arrayOf(
+    BiomeDef(BiomeId.OCEAN, "Sapphire Sea", BlockId.DRY_SAND, BlockId.GRAVEL,
+        floatArrayOf(0.38f, 0.68f, 0.45f), floatArrayOf(0.34f, 0.60f, 0.36f), 0.0, "none", "Oceanic Swell"),
+    BiomeDef(BiomeId.BEACH, "Coastal Shore", BlockId.DRY_SAND, BlockId.DRY_SAND,
+        floatArrayOf(0.56f, 0.78f, 0.44f), floatArrayOf(0.46f, 0.70f, 0.36f), 0.002, "oak", "Coastal Breeze"),
+    BiomeDef(BiomeId.PLAINS, "Sunlit Meadow", BlockId.MEADOW_TURF, BlockId.DIRT,
+        floatArrayOf(0.52f, 0.78f, 0.34f), floatArrayOf(0.40f, 0.69f, 0.30f), 0.006, "oak", "Rolling Grasslands"),
+    BiomeDef(BiomeId.FOREST, "Whispering Woodland", BlockId.MEADOW_TURF, BlockId.DIRT,
+        floatArrayOf(0.38f, 0.70f, 0.32f), floatArrayOf(0.29f, 0.60f, 0.25f), 0.045, "oak", "Woodland Canopy"),
+    BiomeDef(BiomeId.TAIGA, "Boreal Taiga", BlockId.MEADOW_TURF, BlockId.DIRT,
+        floatArrayOf(0.30f, 0.55f, 0.39f), floatArrayOf(0.22f, 0.46f, 0.33f), 0.036, "pine", "Crisp Cedars"),
+    BiomeDef(BiomeId.TUNDRA, "Frostbound Tundra", BlockId.SNOWPACK, BlockId.DIRT,
+        floatArrayOf(0.78f, 0.86f, 0.90f), floatArrayOf(0.48f, 0.63f, 0.62f), 0.008, "pine", "Frost Wind"),
+    BiomeDef(BiomeId.DESERT, "Amber Dunes", BlockId.DRY_SAND, BlockId.SANDSTONE,
+        floatArrayOf(0.78f, 0.72f, 0.38f), floatArrayOf(0.65f, 0.62f, 0.30f), 0.0, "none", "Sunlit Dunes"),
+    BiomeDef(BiomeId.SAVANNA, "Golden Steppe", BlockId.MEADOW_TURF, BlockId.DIRT,
+        floatArrayOf(0.76f, 0.71f, 0.30f), floatArrayOf(0.64f, 0.67f, 0.24f), 0.012, "acacia", "Warm Steppe"),
+    BiomeDef(BiomeId.SWAMP, "Misty Fen", BlockId.MEADOW_TURF, BlockId.CLAY,
+        floatArrayOf(0.34f, 0.53f, 0.30f), floatArrayOf(0.28f, 0.46f, 0.24f), 0.024, "oak", "Misty Marsh"),
+    BiomeDef(BiomeId.PEAKS, "Highland Crags", BlockId.STONE, BlockId.STONE,
+        floatArrayOf(0.55f, 0.65f, 0.55f), floatArrayOf(0.42f, 0.52f, 0.45f), 0.002, "pine", "High Ridge"),
+    BiomeDef(BiomeId.MESA, "Sunstone Mesa", BlockId.TERRACOTTA, BlockId.RED_TERRACOTTA,
+        floatArrayOf(0.76f, 0.58f, 0.34f), floatArrayOf(0.62f, 0.50f, 0.28f), 0.002, "acacia", "Ochre Canyons"),
+    BiomeDef(BiomeId.JUNGLE, "Emerald Canopy", BlockId.MEADOW_TURF, BlockId.DIRT,
+        floatArrayOf(0.26f, 0.78f, 0.32f), floatArrayOf(0.20f, 0.70f, 0.26f), 0.055, "jungle", "Tropical Grove"),
+)
+
+fun biomeDef(id: Int): BiomeDef = if (id in BIOME_REGISTRY.indices) BIOME_REGISTRY[id] else BIOME_REGISTRY[BiomeId.PLAINS]
+
+val MINERAL_REGISTRY: List<MineralRule> = listOf(
+    MineralRule(BlockId.COAL_ORE, "Coal", -12, 92, 8, 7, BlockId.STONE),
+    MineralRule(BlockId.COPPER_ORE, "Copper", 4, 72, 7, 6, BlockId.STONE, mountainBonus = 2),
+    MineralRule(BlockId.IRON_ORE, "Iron", -14, 56, 6, 6, BlockId.STONE),
+    MineralRule(BlockId.GOLD_ORE, "Gold", -14, 28, 4, 3, BlockId.STONE),
+    MineralRule(BlockId.EMERALD_ORE, "Emerald", 8, 64, 2, 2, BlockId.STONE, onlyMountains = true),
+    MineralRule(BlockId.AETHERITE_ORE, "Aetherite", -15, 22, 4, 3, BlockId.DEEP_SLATE),
+    MineralRule(BlockId.DIAMOND_ORE, "Diamond", -15, 10, 3, 2, BlockId.DEEP_SLATE),
+)
+
+val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
+    CraftingRecipe("planks_oak", ItemId.PLANKS, 4, listOf(Ingredient(ItemId.OAK_TIMBER, 1))),
+    CraftingRecipe("planks_pine", ItemId.PLANKS, 4, listOf(Ingredient(ItemId.PINE_TIMBER, 1))),
+    CraftingRecipe("planks_acacia", ItemId.PLANKS, 4, listOf(Ingredient(ItemId.ACACIA_TIMBER, 1))),
+    CraftingRecipe("planks_jungle", ItemId.PLANKS, 4, listOf(Ingredient(ItemId.JUNGLE_TIMBER, 1))),
+    CraftingRecipe("sticks", ItemId.STICK, 4, listOf(Ingredient(ItemId.PLANKS, 2))),
+    CraftingRecipe("craft_bench", ItemId.CRAFT_BENCH, 1, listOf(Ingredient(ItemId.PLANKS, 4))),
+    CraftingRecipe("smelter", ItemId.SMELTER_BLOCK, 1, listOf(Ingredient(ItemId.COBBLESTONE, 8))),
+    CraftingRecipe("wood_pick", ItemId.WOOD_PICKAXE, 1, listOf(Ingredient(ItemId.PLANKS, 3), Ingredient(ItemId.STICK, 2))),
+    CraftingRecipe("wood_axe", ItemId.WOOD_AXE, 1, listOf(Ingredient(ItemId.PLANKS, 3), Ingredient(ItemId.STICK, 2))),
+    CraftingRecipe("stone_pick", ItemId.STONE_PICKAXE, 1, listOf(Ingredient(ItemId.COBBLESTONE, 3), Ingredient(ItemId.STICK, 2))),
+    CraftingRecipe("stone_axe", ItemId.STONE_AXE, 1, listOf(Ingredient(ItemId.COBBLESTONE, 3), Ingredient(ItemId.STICK, 2))),
+    CraftingRecipe("stone_blade", ItemId.STONE_BLADE, 1, listOf(Ingredient(ItemId.COBBLESTONE, 2), Ingredient(ItemId.STICK, 1))),
+    CraftingRecipe("smelt_copper", ItemId.COPPER_INGOT, 1, listOf(Ingredient(ItemId.COPPER_CHUNK, 1), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
+    CraftingRecipe("smelt_iron", ItemId.IRON_INGOT, 1, listOf(Ingredient(ItemId.IRON_CHUNK, 1), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
+    CraftingRecipe("smelt_gold", ItemId.GOLD_INGOT, 1, listOf(Ingredient(ItemId.GOLD_NUGGET, 1), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
+    CraftingRecipe("smelt_glass", ItemId.CLEAR_GLASS_BLOCK, 2, listOf(Ingredient(ItemId.SAND_BLOCK, 2), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
+    CraftingRecipe("bake_bread", ItemId.LOAF_BREAD, 1, listOf(Ingredient(ItemId.GRAIN_BUNDLE, 3))),
+    CraftingRecipe("iron_pick", ItemId.IRON_PICKAXE, 1, listOf(Ingredient(ItemId.IRON_INGOT, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("aether_pick", ItemId.AETHER_PICKAXE, 1, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("aether_blade", ItemId.AETHER_BLADE, 1, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 2), Ingredient(ItemId.IRON_INGOT, 1), Ingredient(ItemId.STICK, 1)), requiresBench = true),
+    CraftingRecipe("aether_lantern", ItemId.AETHER_LANTERN, 2, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 1), Ingredient(ItemId.PLANKS, 2))),
+    CraftingRecipe("thatch_roof", ItemId.THATCH_ROOF_BLOCK, 4, listOf(Ingredient(ItemId.GRAIN_BUNDLE, 2), Ingredient(ItemId.PLANKS, 2))),
+    CraftingRecipe("ruin_brick", ItemId.RUIN_BRICK, 4, listOf(Ingredient(ItemId.COBBLESTONE, 4))),
+)

@@ -1,0 +1,349 @@
+package com.terravox.mobcraft.engine
+
+import kotlin.math.floor
+
+class SubChunkMesh {
+    val subY: Int
+    val opaquePositions: FloatArray
+    val opaqueUvs: FloatArray
+    val opaqueColors: FloatArray
+    val opaqueIndices: IntArray
+    val waterPositions: FloatArray
+    val waterUvs: FloatArray
+    val waterColors: FloatArray
+    val waterIndices: IntArray
+
+    constructor(
+        subY: Int,
+        opaquePositions: FloatArray,
+        opaqueUvs: FloatArray,
+        opaqueColors: FloatArray,
+        opaqueIndices: IntArray,
+        waterPositions: FloatArray,
+        waterUvs: FloatArray,
+        waterColors: FloatArray,
+        waterIndices: IntArray,
+    ) {
+        this.subY = subY
+        this.opaquePositions = opaquePositions
+        this.opaqueUvs = opaqueUvs
+        this.opaqueColors = opaqueColors
+        this.opaqueIndices = opaqueIndices
+        this.waterPositions = waterPositions
+        this.waterUvs = waterUvs
+        this.waterColors = waterColors
+        this.waterIndices = waterIndices
+    }
+
+    fun isEmpty(): Boolean = opaqueIndices.isEmpty() && waterIndices.isEmpty()
+}
+
+class ColumnNeighbors(
+    val center: ByteArray,
+    val biomes: ByteArray,
+    val px: ByteArray?, // +X column
+    val nx: ByteArray?, // -X column
+    val pz: ByteArray?, // +Z column
+    val nz: ByteArray?, // -Z column
+)
+
+private const val ATLAS_GRID = 16
+private const val TILE_UV_SIZE = 1.0 / ATLAS_GRID
+// Slight inset prevents bilinear/edge bleeding on mobile GPUs
+private const val UV_PAD = 0.0018
+
+private class FaceSpec(
+    val dirX: Int,
+    val dirY: Int,
+    val dirZ: Int,
+    val corners: List<Triple<Int, Int, Int>>,
+    val uvs: List<Pair<Int, Int>>,
+    val side: String, // top | bottom | side
+    val shade: Double,
+)
+
+// Corner triples are (cx, cy, cz) offsets in {0,1}
+private val CORNERS_TOP = listOf(
+    Triple(0, 1, 1), Triple(1, 1, 1), Triple(1, 1, 0), Triple(0, 1, 0),
+)
+private val CORNERS_BOTTOM = listOf(
+    Triple(0, 0, 0), Triple(1, 0, 0), Triple(1, 0, 1), Triple(0, 0, 1),
+)
+private val CORNERS_PX = listOf(
+    Triple(1, 0, 1), Triple(1, 0, 0), Triple(1, 1, 0), Triple(1, 1, 1),
+)
+private val CORNERS_NX = listOf(
+    Triple(0, 0, 0), Triple(0, 0, 1), Triple(0, 1, 1), Triple(0, 1, 0),
+)
+private val CORNERS_PZ = listOf(
+    Triple(0, 0, 1), Triple(1, 0, 1), Triple(1, 1, 1), Triple(0, 1, 1),
+)
+private val CORNERS_NZ = listOf(
+    Triple(1, 0, 0), Triple(0, 0, 0), Triple(0, 1, 0), Triple(1, 1, 0),
+)
+private val UVS = listOf(Pair(0, 0), Pair(1, 0), Pair(1, 1), Pair(0, 1))
+
+private val FACES: List<FaceSpec> = listOf(
+    // +Y Top
+    FaceSpec(0, 1, 0, CORNERS_TOP, UVS, "top", 1.0),
+    // -Y Bottom
+    FaceSpec(0, -1, 0, CORNERS_BOTTOM, UVS, "bottom", 0.58),
+    // +X East
+    FaceSpec(1, 0, 0, CORNERS_PX, UVS, "side", 0.86),
+    // -X West
+    FaceSpec(-1, 0, 0, CORNERS_NX, UVS, "side", 0.80),
+    // +Z South
+    FaceSpec(0, 0, 1, CORNERS_PZ, UVS, "side", 0.92),
+    // -Z North
+    FaceSpec(0, 0, -1, CORNERS_NZ, UVS, "side", 0.74),
+)
+
+private val AO_CURVE = doubleArrayOf(0.46, 0.67, 0.85, 1.0)
+
+private fun sampleBlock(cols: ColumnNeighbors, lx: Int, yIdx: Int, lz: Int): Int {
+    if (yIdx < 0 || yIdx >= WORLD_HEIGHT) return BlockId.AIR
+    if (lx >= 0 && lx < CHUNK_SIZE && lz >= 0 && lz < CHUNK_SIZE) {
+        return cols.center[(yIdx * CHUNK_SIZE + lz) * CHUNK_SIZE + lx].toInt() and 0xFF
+    }
+    if (lx < 0 && lz >= 0 && lz < CHUNK_SIZE && cols.nx != null) {
+        return cols.nx[(yIdx * CHUNK_SIZE + lz) * CHUNK_SIZE + (lx + CHUNK_SIZE)].toInt() and 0xFF
+    }
+    if (lx >= CHUNK_SIZE && lz >= 0 && lz < CHUNK_SIZE && cols.px != null) {
+        return cols.px[(yIdx * CHUNK_SIZE + lz) * CHUNK_SIZE + (lx - CHUNK_SIZE)].toInt() and 0xFF
+    }
+    if (lz < 0 && lx >= 0 && lx < CHUNK_SIZE && cols.nz != null) {
+        return cols.nz[(yIdx * CHUNK_SIZE + (lz + CHUNK_SIZE)) * CHUNK_SIZE + lx].toInt() and 0xFF
+    }
+    if (lz >= CHUNK_SIZE && lx >= 0 && lx < CHUNK_SIZE && cols.pz != null) {
+        return cols.pz[(yIdx * CHUNK_SIZE + (lz - CHUNK_SIZE)) * CHUNK_SIZE + lx].toInt() and 0xFF
+    }
+    return BlockId.AIR
+}
+
+private fun isOpaqueAt(cols: ColumnNeighbors, lx: Int, yIdx: Int, lz: Int): Boolean {
+    val b = sampleBlock(cols, lx, yIdx, lz)
+    return blockDef(b)?.isOpaque ?: false
+}
+
+private fun vertexAO(side1: Boolean, side2: Boolean, corner: Boolean): Double {
+    if (side1 && side2) return AO_CURVE[0]
+    val occluders = (if (side1) 1 else 0) + (if (side2) 1 else 0) + (if (corner) 1 else 0)
+    return AO_CURVE[3 - occluders]
+}
+
+/**
+ * Computes 4-corner ambient occlusion for a voxel face by sampling the 3 adjacent blocks
+ * around each corner in the plane normal to the face.
+ */
+private fun computeFaceAO(
+    cols: ColumnNeighbors,
+    lx: Int,
+    yIdx: Int,
+    lz: Int,
+    face: FaceSpec,
+): DoubleArray {
+    val nx = face.dirX
+    val ny = face.dirY
+    val nz = face.dirZ
+    val out = DoubleArray(4)
+
+    for (c in 0 until 4) {
+        val (cx, cy, cz) = face.corners[c]
+        val sx = if (cx == 1) 1 else -1
+        val sy = if (cy == 1) 1 else -1
+        val sz = if (cz == 1) 1 else -1
+
+        out[c] = when {
+            ny != 0 -> vertexAO(
+                isOpaqueAt(cols, lx + sx, yIdx + ny, lz),
+                isOpaqueAt(cols, lx, yIdx + ny, lz + sz),
+                isOpaqueAt(cols, lx + sx, yIdx + ny, lz + sz),
+            )
+            nx != 0 -> vertexAO(
+                isOpaqueAt(cols, lx + nx, yIdx + sy, lz),
+                isOpaqueAt(cols, lx + nx, yIdx, lz + sz),
+                isOpaqueAt(cols, lx + nx, yIdx + sy, lz + sz),
+            )
+            else -> vertexAO(
+                isOpaqueAt(cols, lx + sx, yIdx, lz + nz),
+                isOpaqueAt(cols, lx, yIdx + sy, lz + nz),
+                isOpaqueAt(cols, lx + sx, yIdx + sy, lz + nz),
+            )
+        }
+    }
+    return out
+}
+
+private class SubChunkBuilder {
+    val oPos = ArrayList<Float>(4096)
+    val oUv = ArrayList<Float>(2048)
+    val oCol = ArrayList<Float>(4096)
+    val oIdx = ArrayList<Int>(4096)
+    val wPos = ArrayList<Float>(512)
+    val wUv = ArrayList<Float>(256)
+    val wCol = ArrayList<Float>(512)
+    val wIdx = ArrayList<Int>(512)
+}
+
+private fun tileUvBounds(tile: Int): DoubleArray {
+    val colIdx = tile % ATLAS_GRID
+    val rowIdx = floor(tile.toDouble() / ATLAS_GRID).toInt()
+    val u0 = colIdx * TILE_UV_SIZE + UV_PAD
+    val v0 = 1.0 - (rowIdx + 1) * TILE_UV_SIZE + UV_PAD
+    val u1 = (colIdx + 1) * TILE_UV_SIZE - UV_PAD
+    val v1 = 1.0 - rowIdx * TILE_UV_SIZE - UV_PAD
+    return doubleArrayOf(u0, v0, u1, v1)
+}
+
+/**
+ * Neighbor-aware face-culled column mesher with per-vertex AO,
+ * biome grass/foliage tinting and quad-diagonal AO anisotropy fix.
+ */
+fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
+    val results = ArrayList<SubChunkMesh>()
+
+    for (subY in 0 until SUBCHUNKS_Y) {
+        val b = SubChunkBuilder()
+
+        val yStart = subY * CHUNK_SIZE
+        val yEnd = yStart + CHUNK_SIZE
+
+        for (yIdx in yStart until yEnd) {
+            val wy = WORLD_MIN_Y + yIdx
+            for (lz in 0 until CHUNK_SIZE) {
+                for (lx in 0 until CHUNK_SIZE) {
+                    val blockId = cols.center[(yIdx * CHUNK_SIZE + lz) * CHUNK_SIZE + lx].toInt() and 0xFF
+                    if (blockId == BlockId.AIR) continue
+
+                    val def = blockDef(blockId) ?: continue
+                    val biome = biomeDef(cols.biomes[lz * CHUNK_SIZE + lx].toInt())
+
+                    for (f in 0 until 6) {
+                        val face = FACES[f]
+                        val (dx, dy, dz) = Triple(face.dirX, face.dirY, face.dirZ)
+                        val neighbor = sampleBlock(cols, lx + dx, yIdx + dy, lz + dz)
+                        val neighborDef = blockDef(neighbor)
+                        val tile = when (face.side) {
+                            "top" -> def.topTile
+                            "bottom" -> def.bottomTile
+                            else -> def.sideTile
+                        }
+                        val uv = tileUvBounds(tile)
+                        val u0 = uv[0]; val v0 = uv[1]; val u1 = uv[2]; val v1 = uv[3]
+
+                        if (def.isLiquid) {
+                            // Render water face only against Air or non-opaque non-water blocks
+                            if (neighbor == BlockId.WATER || (neighborDef?.isOpaque ?: false)) continue
+                            val baseVert = b.wPos.size / 3
+
+                            for (c in 0 until 4) {
+                                val (cx, cy, cz) = face.corners[c]
+                                // Lower top water surface slightly by 0.12 for shoreline clarity
+                                val yAdj = if (face.side == "top") cy - 0.12 else cy.toDouble()
+                                b.wPos.add(lx + cx.toFloat()); b.wPos.add(wy + yAdj.toFloat()); b.wPos.add(lz + cz.toFloat())
+                                val (cu, cv) = face.uvs[c]
+                                b.wUv.add((if (cu == 0) u0 else u1).toFloat())
+                                b.wUv.add((if (cv == 0) v0 else v1).toFloat())
+                                b.wCol.add((0.24 * face.shade).toFloat())
+                                b.wCol.add((0.56 * face.shade).toFloat())
+                                b.wCol.add((0.85 * face.shade).toFloat())
+                            }
+                            b.wIdx.add(baseVert); b.wIdx.add(baseVert + 1); b.wIdx.add(baseVert + 2)
+                            b.wIdx.add(baseVert); b.wIdx.add(baseVert + 2); b.wIdx.add(baseVert + 3)
+                            continue
+                        }
+
+                        // Opaque / cutout leaves / glass / crops face culling
+                        if (neighborDef?.isOpaque == true) continue
+                        if (!def.isOpaque && neighbor == blockId && (blockId == BlockId.CLEAR_GLASS || f != 0)) {
+                            continue
+                        }
+
+                        if (blockId == BlockId.GRAIN_CROP) {
+                            if (f != 0) continue // Emit crossed crop planes once per block
+                            val diagQuads = listOf(
+                                doubleArrayOf(0.15, 0.15, 0.85, 0.85),
+                                doubleArrayOf(0.15, 0.85, 0.85, 0.15),
+                            )
+                            for (q in diagQuads) {
+                                val x0 = q[0]; val z0 = q[1]; val x1 = q[2]; val z1 = q[3]
+                                val bv = b.oPos.size / 3
+                                b.oPos.add(lx + x0.toFloat()); b.oPos.add(wy.toFloat()); b.oPos.add(lz + z0.toFloat())
+                                b.oPos.add(lx + x1.toFloat()); b.oPos.add(wy.toFloat()); b.oPos.add(lz + z1.toFloat())
+                                b.oPos.add(lx + x1.toFloat()); b.oPos.add(wy + 0.9f); b.oPos.add(lz + z1.toFloat())
+                                b.oPos.add(lx + x0.toFloat()); b.oPos.add(wy + 0.9f); b.oPos.add(lz + z0.toFloat())
+                                b.oUv.add(u0.toFloat()); b.oUv.add(v0.toFloat())
+                                b.oUv.add(u1.toFloat()); b.oUv.add(v0.toFloat())
+                                b.oUv.add(u1.toFloat()); b.oUv.add(v1.toFloat())
+                                b.oUv.add(u0.toFloat()); b.oUv.add(v1.toFloat())
+                                for (k in 0 until 4) {
+                                    b.oCol.add(1f); b.oCol.add(0.98f); b.oCol.add(0.9f)
+                                }
+                                b.oIdx.add(bv); b.oIdx.add(bv + 1); b.oIdx.add(bv + 2)
+                                b.oIdx.add(bv); b.oIdx.add(bv + 2); b.oIdx.add(bv + 3)
+                                b.oIdx.add(bv + 2); b.oIdx.add(bv + 1); b.oIdx.add(bv)
+                                b.oIdx.add(bv + 3); b.oIdx.add(bv + 2); b.oIdx.add(bv)
+                            }
+                            continue
+                        }
+
+                        val baseVert = b.oPos.size / 3
+                        val ao = computeFaceAO(cols, lx, yIdx, lz, face)
+
+                        var tr = 1.0; var tg = 1.0; var tb = 1.0
+                        when {
+                            def.tintGrass && face.side == "top" -> {
+                                tr = biome.grassTint[0].toDouble(); tg = biome.grassTint[1].toDouble(); tb = biome.grassTint[2].toDouble()
+                            }
+                            def.tintFoliage -> {
+                                tr = biome.foliageTint[0].toDouble(); tg = biome.foliageTint[1].toDouble(); tb = biome.foliageTint[2].toDouble()
+                            }
+                            def.emissive -> {
+                                tr = 1.25; tg = 1.25; tb = 1.25
+                            }
+                        }
+
+                        for (c in 0 until 4) {
+                            val (cx, cy, cz) = face.corners[c]
+                            b.oPos.add(lx + cx.toFloat()); b.oPos.add(wy + cy.toFloat()); b.oPos.add(lz + cz.toFloat())
+                            val (cu, cv) = face.uvs[c]
+                            b.oUv.add((if (cu == 0) u0 else u1).toFloat())
+                            b.oUv.add((if (cv == 0) v0 else v1).toFloat())
+                            val light = face.shade * ao[c]
+                            b.oCol.add((tr * light).toFloat())
+                            b.oCol.add((tg * light).toFloat())
+                            b.oCol.add((tb * light).toFloat())
+                        }
+
+                        // Flip quad diagonal to eliminate AO interpolation anisotropy
+                        if (ao[0] + ao[2] > ao[1] + ao[3]) {
+                            b.oIdx.add(baseVert); b.oIdx.add(baseVert + 1); b.oIdx.add(baseVert + 2)
+                            b.oIdx.add(baseVert); b.oIdx.add(baseVert + 2); b.oIdx.add(baseVert + 3)
+                        } else {
+                            b.oIdx.add(baseVert + 1); b.oIdx.add(baseVert + 2); b.oIdx.add(baseVert + 3)
+                            b.oIdx.add(baseVert + 1); b.oIdx.add(baseVert + 3); b.oIdx.add(baseVert)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (b.oIdx.isEmpty() && b.wIdx.isEmpty()) continue
+
+        results.add(
+            SubChunkMesh(
+                subY,
+                b.oPos.toFloatArray(),
+                b.oUv.toFloatArray(),
+                b.oCol.toFloatArray(),
+                b.oIdx.toIntArray(),
+                b.wPos.toFloatArray(),
+                b.wUv.toFloatArray(),
+                b.wCol.toFloatArray(),
+                b.wIdx.toIntArray(),
+            ),
+        )
+    }
+
+    return results
+}
