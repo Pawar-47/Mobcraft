@@ -100,6 +100,118 @@ private val FACES: List<FaceSpec> = listOf(
 
 private val AO_CURVE = doubleArrayOf(0.46, 0.67, 0.85, 1.0)
 
+// --- Voxel lighting (Minecraft-style): vertical sky light + radial emissive light ---
+
+private const val SKY_FALLOFF = 0.085f
+private const val MIN_SKY_LIGHT = 0.04f
+private const val LANTERN_RADIUS = 9.0
+
+/**
+ * Per-column lighting environment: sky light comes from an unobstructed vertical
+ * descent (Minecraft sun columns) with depth falloff below the first opaque block;
+ * block light radiates from emissive blocks (lanterns, smelters, aetherite) found
+ * in this column and its 4 loaded neighbors.
+ */
+private class Lighting(private val cols: ColumnNeighbors) {
+    private val centerSky = FloatArray(CHUNK_SIZE * WORLD_HEIGHT * CHUNK_SIZE)
+    private val sources = ArrayList<FloatArray>() // local x, world y, local z (center-local space)
+
+    init {
+        // 1. Sky light for the center column (cached: top-down walk per vertical stripe)
+        for (lz in 0 until CHUNK_SIZE) {
+            for (lx in 0 until CHUNK_SIZE) {
+                var blockedY = -1
+                for (y in WORLD_HEIGHT - 1 downTo 0) {
+                    val id = cols.center[(y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx].toInt() and 0xFF
+                    if (blockedY < 0 && (blockDef(id)?.isOpaque ?: false)) {
+                        blockedY = y
+                    }
+                    val light = if (blockedY < 0) {
+                        1f
+                    } else {
+                        maxOf(MIN_SKY_LIGHT, 1f - SKY_FALLOFF * (blockedY - y))
+                    }
+                    centerSky[(y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx] = light
+                }
+            }
+        }
+
+        // 2. Emissive sources in center + neighbors
+        val columns = arrayOf(cols.center, cols.px, cols.nx, cols.pz, cols.nz)
+        val offsets = arrayOf(intArrayOf(0, 0), intArrayOf(CHUNK_SIZE, 0), intArrayOf(-CHUNK_SIZE, 0), intArrayOf(0, CHUNK_SIZE), intArrayOf(0, -CHUNK_SIZE))
+        for (c in columns.indices) {
+            val arr = columns[c] ?: continue
+            val (ox, oz) = offsets[c]
+            for (y in 0 until WORLD_HEIGHT) {
+                for (lz in 0 until CHUNK_SIZE) {
+                    for (lx in 0 until CHUNK_SIZE) {
+                        val id = arr[(y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx].toInt() and 0xFF
+                        val def = blockDef(id)
+                        if (def != null && def.emissive) {
+                            sources.add(
+                                floatArrayOf(
+                                    (ox + lx).toFloat(),
+                                    (WORLD_MIN_Y + y).toFloat(),
+                                    (oz + lz).toFloat(),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Sky light of a cell in the given column array (on-the-fly for neighbors). */
+    private fun skyOfColumn(arr: ByteArray, lx: Int, lz: Int, yIdx: Int): Float {
+        for (y in WORLD_HEIGHT - 1 downTo yIdx) {
+            val id = arr[(y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx].toInt() and 0xFF
+            if (blockDef(id)?.isOpaque ?: false) {
+                return maxOf(MIN_SKY_LIGHT, 1f - SKY_FALLOFF * (y - yIdx))
+            }
+        }
+        return 1f
+    }
+
+    /** Combined light 0..1 at a mesher-space cell (lx may be -1..CHUNK_SIZE). */
+    fun cellLight(lx: Int, yIdx: Int, lz: Int): Float {
+        var sky: Float
+        if (lx in 0 until CHUNK_SIZE && lz in 0 until CHUNK_SIZE) {
+            sky = centerSky[(yIdx * CHUNK_SIZE + lz) * CHUNK_SIZE + lx]
+        } else {
+            val arr = when {
+                lx < 0 && lz in 0 until CHUNK_SIZE -> cols.nx
+                lx >= CHUNK_SIZE && lz in 0 until CHUNK_SIZE -> cols.px
+                lz < 0 && lx in 0 until CHUNK_SIZE -> cols.nz
+                lz >= CHUNK_SIZE && lx in 0 until CHUNK_SIZE -> cols.pz
+                else -> null
+            }
+            sky = if (arr != null) {
+                skyOfColumn(arr, (lx + CHUNK_SIZE) % CHUNK_SIZE, (lz + CHUNK_SIZE) % CHUNK_SIZE, yIdx)
+            } else {
+                MIN_SKY_LIGHT
+            }
+        }
+
+        var block = 0f
+        if (sources.isNotEmpty()) {
+            val wx = lx.toFloat()
+            val wy = (WORLD_MIN_Y + yIdx).toFloat()
+            val wz = lz.toFloat()
+            for (s in sources) {
+                val dx = wx - s[0]
+                val dy = wy - s[1]
+                val dz = wz - s[2]
+                val d = Math.sqrt((dx * dx + dy * dy + dz * dz).toDouble())
+                val l = (1.0 - d / LANTERN_RADIUS)
+                if (l > block) block = l.toFloat()
+            }
+        }
+
+        return maxOf(sky, block)
+    }
+}
+
 private fun sampleBlock(cols: ColumnNeighbors, lx: Int, yIdx: Int, lz: Int): Int {
     if (yIdx < 0 || yIdx >= WORLD_HEIGHT) return BlockId.AIR
     if (lx >= 0 && lx < CHUNK_SIZE && lz >= 0 && lz < CHUNK_SIZE) {
@@ -201,6 +313,7 @@ private fun tileUvBounds(tile: Int): DoubleArray {
  */
 fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
     val results = ArrayList<SubChunkMesh>()
+    val lighting = Lighting(cols)
 
     for (subY in 0 until SUBCHUNKS_Y) {
         val b = SubChunkBuilder()
@@ -235,6 +348,7 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                             // Render water face only against Air or non-opaque non-water blocks
                             if (neighbor == BlockId.WATER || (neighborDef?.isOpaque ?: false)) continue
                             val baseVert = b.wPos.size / 3
+                            val cellLight = lighting.cellLight(lx + dx, yIdx + dy, lz + dz)
 
                             for (c in 0 until 4) {
                                 val (cx, cy, cz) = face.corners[c]
@@ -244,9 +358,9 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                                 val (cu, cv) = face.uvs[c]
                                 b.wUv.add((if (cu == 0) u0 else u1).toFloat())
                                 b.wUv.add((if (cv == 0) v0 else v1).toFloat())
-                                b.wCol.add((0.24 * face.shade).toFloat())
-                                b.wCol.add((0.56 * face.shade).toFloat())
-                                b.wCol.add((0.85 * face.shade).toFloat())
+                                b.wCol.add((0.24 * face.shade * cellLight).toFloat())
+                                b.wCol.add((0.56 * face.shade * cellLight).toFloat())
+                                b.wCol.add((0.85 * face.shade * cellLight).toFloat())
                             }
                             b.wIdx.add(baseVert); b.wIdx.add(baseVert + 1); b.wIdx.add(baseVert + 2)
                             b.wIdx.add(baseVert); b.wIdx.add(baseVert + 2); b.wIdx.add(baseVert + 3)
@@ -261,6 +375,7 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
 
                         if (blockId == BlockId.GRAIN_CROP) {
                             if (f != 0) continue // Emit crossed crop planes once per block
+                            val cropLight = lighting.cellLight(lx, yIdx, lz)
                             val diagQuads = listOf(
                                 doubleArrayOf(0.15, 0.15, 0.85, 0.85),
                                 doubleArrayOf(0.15, 0.85, 0.85, 0.15),
@@ -277,7 +392,7 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                                 b.oUv.add(u1.toFloat()); b.oUv.add(v1.toFloat())
                                 b.oUv.add(u0.toFloat()); b.oUv.add(v1.toFloat())
                                 for (k in 0 until 4) {
-                                    b.oCol.add(1f); b.oCol.add(0.98f); b.oCol.add(0.9f)
+                                    b.oCol.add(cropLight); b.oCol.add((0.98f * cropLight)); b.oCol.add((0.9f * cropLight))
                                 }
                                 b.oIdx.add(bv); b.oIdx.add(bv + 1); b.oIdx.add(bv + 2)
                                 b.oIdx.add(bv); b.oIdx.add(bv + 2); b.oIdx.add(bv + 3)
@@ -289,6 +404,8 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
 
                         val baseVert = b.oPos.size / 3
                         val ao = computeFaceAO(cols, lx, yIdx, lz, face)
+                        // Minecraft-style: the face borrows the light of the air cell it looks into
+                        val cellLight = lighting.cellLight(lx + dx, yIdx + dy, lz + dz)
 
                         var tr = 1.0; var tg = 1.0; var tb = 1.0
                         when {
@@ -309,7 +426,7 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                             val (cu, cv) = face.uvs[c]
                             b.oUv.add((if (cu == 0) u0 else u1).toFloat())
                             b.oUv.add((if (cv == 0) v0 else v1).toFloat())
-                            val light = face.shade * ao[c]
+                            val light = face.shade * ao[c] * cellLight
                             b.oCol.add((tr * light).toFloat())
                             b.oCol.add((tg * light).toFloat())
                             b.oCol.add((tb * light).toFloat())

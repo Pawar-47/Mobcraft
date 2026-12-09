@@ -101,6 +101,10 @@ object ItemId {
     const val GOLD_INGOT = 111
     const val GRAIN_BUNDLE = 112
     const val LOAF_BREAD = 113
+    const val ROTTEN_FLESH = 114
+    const val RAW_BEEF = 115
+    const val PORKCHOP = 116
+    const val RAW_CHICKEN = 117
 
     // Tools
     const val WOOD_PICKAXE = 200
@@ -111,6 +115,9 @@ object ItemId {
     const val STONE_AXE = 205
     const val STONE_BLADE = 206
     const val AETHER_BLADE = 207
+    const val WOOD_SHOVEL = 208
+    const val STONE_SHOVEL = 209
+    const val IRON_SHOVEL = 210
 }
 
 object BiomeId {
@@ -317,6 +324,10 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls(256).also { arr ->
     res(ItemId.GOLD_INGOT, "Gold Ingot", 64, 0xffd24d)
     res(ItemId.GRAIN_BUNDLE, "Golden Grain", 64, 0xe2bc54)
     food(ItemId.LOAF_BREAD, "Hearth Loaf", 32, 0xd19248, 8)
+    food(ItemId.ROTTEN_FLESH, "Rotten Flesh", 32, 0x7a5230, 3)
+    food(ItemId.RAW_BEEF, "Raw Beef", 32, 0xc25a52, 5)
+    food(ItemId.PORKCHOP, "Porkchop", 32, 0xe8a0a8, 5)
+    food(ItemId.RAW_CHICKEN, "Raw Chicken", 32, 0xf0e2c8, 3)
 
     tool(ItemId.WOOD_PICKAXE, "Timber Pickaxe", "pickaxe", ToolTier.WOOD, 2.5, 3, 60, 0xb58450)
     tool(ItemId.STONE_PICKAXE, "Cobble Pickaxe", "pickaxe", ToolTier.STONE, 4.5, 4, 140, 0x8d949c)
@@ -326,6 +337,9 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls(256).also { arr ->
     tool(ItemId.STONE_AXE, "Cobble Axe", "axe", ToolTier.STONE, 4.8, 5, 140, 0x8d949c)
     tool(ItemId.STONE_BLADE, "Hewn Blade", "sword", ToolTier.STONE, 2.0, 7, 140, 0x9ba4ad)
     tool(ItemId.AETHER_BLADE, "Aetherite Sabre", "sword", ToolTier.AETHERITE, 3.0, 12, 450, 0x39e5d4)
+    tool(ItemId.WOOD_SHOVEL, "Timber Spade", "shovel", ToolTier.WOOD, 2.6, 2, 60, 0xb58450)
+    tool(ItemId.STONE_SHOVEL, "Cobble Spade", "shovel", ToolTier.STONE, 4.6, 3, 140, 0x8d949c)
+    tool(ItemId.IRON_SHOVEL, "Forged Iron Spade", "shovel", ToolTier.IRON, 7.5, 4, 280, 0xdce4ec)
 }
 
 fun itemDef(id: Int): ItemDef? = if (id in ITEM_REGISTRY.indices) ITEM_REGISTRY[id] else null
@@ -379,8 +393,10 @@ val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
     CraftingRecipe("smelter", ItemId.SMELTER_BLOCK, 1, listOf(Ingredient(ItemId.COBBLESTONE, 8))),
     CraftingRecipe("wood_pick", ItemId.WOOD_PICKAXE, 1, listOf(Ingredient(ItemId.PLANKS, 3), Ingredient(ItemId.STICK, 2))),
     CraftingRecipe("wood_axe", ItemId.WOOD_AXE, 1, listOf(Ingredient(ItemId.PLANKS, 3), Ingredient(ItemId.STICK, 2))),
+    CraftingRecipe("wood_shovel", ItemId.WOOD_SHOVEL, 1, listOf(Ingredient(ItemId.PLANKS, 1), Ingredient(ItemId.STICK, 2))),
     CraftingRecipe("stone_pick", ItemId.STONE_PICKAXE, 1, listOf(Ingredient(ItemId.COBBLESTONE, 3), Ingredient(ItemId.STICK, 2))),
     CraftingRecipe("stone_axe", ItemId.STONE_AXE, 1, listOf(Ingredient(ItemId.COBBLESTONE, 3), Ingredient(ItemId.STICK, 2))),
+    CraftingRecipe("stone_shovel", ItemId.STONE_SHOVEL, 1, listOf(Ingredient(ItemId.COBBLESTONE, 1), Ingredient(ItemId.STICK, 2))),
     CraftingRecipe("stone_blade", ItemId.STONE_BLADE, 1, listOf(Ingredient(ItemId.COBBLESTONE, 2), Ingredient(ItemId.STICK, 1))),
     CraftingRecipe("smelt_copper", ItemId.COPPER_INGOT, 1, listOf(Ingredient(ItemId.COPPER_CHUNK, 1), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
     CraftingRecipe("smelt_iron", ItemId.IRON_INGOT, 1, listOf(Ingredient(ItemId.IRON_CHUNK, 1), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
@@ -388,6 +404,7 @@ val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
     CraftingRecipe("smelt_glass", ItemId.CLEAR_GLASS_BLOCK, 2, listOf(Ingredient(ItemId.SAND_BLOCK, 2), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
     CraftingRecipe("bake_bread", ItemId.LOAF_BREAD, 1, listOf(Ingredient(ItemId.GRAIN_BUNDLE, 3))),
     CraftingRecipe("iron_pick", ItemId.IRON_PICKAXE, 1, listOf(Ingredient(ItemId.IRON_INGOT, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("iron_shovel", ItemId.IRON_SHOVEL, 1, listOf(Ingredient(ItemId.IRON_INGOT, 1), Ingredient(ItemId.STICK, 2)), requiresBench = true),
     CraftingRecipe("aether_pick", ItemId.AETHER_PICKAXE, 1, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
     CraftingRecipe("aether_blade", ItemId.AETHER_BLADE, 1, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 2), Ingredient(ItemId.IRON_INGOT, 1), Ingredient(ItemId.STICK, 1)), requiresBench = true),
     CraftingRecipe("aether_lantern", ItemId.AETHER_LANTERN, 2, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 1), Ingredient(ItemId.PLANKS, 2))),

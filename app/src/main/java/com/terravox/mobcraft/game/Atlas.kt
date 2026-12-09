@@ -33,6 +33,35 @@ object Atlas {
 
     private fun flat(rgb: Int): Int = (255 shl 24) or rgb
 
+    private const val transparent = 0x00000000
+
+    /** Random-walk crack lines painted over a fully transparent tile (stages 1..4). */
+    private fun paintCracks(tileIdx: Int, stage: Int) {
+        val rng = com.terravox.mobcraft.noise.SeededRandom(9000 + tileIdx * 77)
+        val tx = (tileIdx % 16) * TILE
+        val ty = (tileIdx / 16) * TILE
+        val crackColor = (0xD9 shl 24) or 0x1c1210
+        for (c in 0 until 2 + stage) {
+            var cx = 7 + rng.int(0, 2)
+            var cy = 7 + rng.int(0, 2)
+            val steps = 6 + stage * 4
+            for (s in 0 until steps) {
+                if (cx in 0 until TILE && cy in 0 until TILE) {
+                    pixels[(ty + cy) * SIZE + tx + cx] = crackColor
+                    if (stage >= 3 && cx + 1 < TILE) {
+                        pixels[(ty + cy) * SIZE + tx + cx + 1] = crackColor
+                    }
+                }
+                when (rng.int(0, 3)) {
+                    0 -> cx++
+                    1 -> cx--
+                    2 -> cy++
+                    else -> cy--
+                }
+            }
+        }
+    }
+
     /** Color blended over the black canvas with the given 0..1 alpha (canvas source-over). */
     private fun blendOverBlack(rgb: Int, alpha: Double): Int {
         val r = (((rgb shr 16) and 255) * alpha).toInt()
@@ -231,6 +260,39 @@ object Atlas {
                 else if (y < 5) shade(0xf2cc5a, 0.9 + r * 0.18)
                 else if (y < 12) shade(0xd4a842, 0.85 + r * 0.2)
                 else shade(0x6d993d, 0.85 + r * 0.2)
+            }
+
+            // 48..51: block-breaking crack stages (dark cracks, transparent elsewhere)
+            for (stage in 1..4) {
+                drawTile(47 + stage) { _, _, _ ->
+                    transparent
+                }
+            }
+            paintCracks(48, 1)
+            paintCracks(49, 2)
+            paintCracks(50, 3)
+            paintCracks(51, 4)
+
+            // 52: Sun, 53: Moon, 54: Cloud puffs
+            drawTile(52) { x, y, r ->
+                val d = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
+                if (d > 7.2) transparent
+                else if (d > 5.6) blendOverBlack(0xffd24d, 0.35)
+                else blendOverBlack(0xfff3b0, min(1.0, 0.82 + r * 0.18))
+            }
+            drawTile(53) { x, y, r ->
+                val d = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
+                if (d > 6.6) transparent
+                else if (d > 5.4) blendOverBlack(0xd8e2ee, 0.3)
+                else {
+                    val crater = ((x * 5 + y * 3) % 11 == 0 && r > 0.55)
+                    blendOverBlack(if (crater) 0xaebccb else 0xe8eef6, min(1.0, 0.7 + r * 0.3))
+                }
+            }
+            drawTile(54) { x, y, r ->
+                val d = sqrt((x - 8.0) * (x - 8.0) + (y - 8.0) * (y - 8.0)) / 8.0
+                if (d > 1.0) transparent
+                else blendOverBlack(0xffffff, min(0.9, (1.0 - d) * (0.85 + r * 0.3)))
             }
 
             val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
