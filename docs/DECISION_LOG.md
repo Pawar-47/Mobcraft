@@ -16,3 +16,5 @@
 ## Changelog
 * **v0.1.0-phase1:** Completed repository audit, competitor analysis, engine evaluation, and architecture specs.
 * **v0.2.0-proto:** Implemented Phase 2+3 deterministic `16³` voxel engine, 10-biome multi-noise generator, 3D caves, mineral veins, ruins, wildlife, crafting, and IndexedDB delta persistence.
+* **v0.3.0-native:** Full 1:1 Kotlin + OpenGL ES 3.0 Android port (no Godot; DEC-003 superseded by native-first decision). All prototype systems ported; Gradle/AGP CI with world-gen determinism tests.
+* **v0.4.0-minecraft-parity:** Minecraft-style game feel without copying any Mojang assets: vertical sky light + radial lantern voxel lighting (dark caves), sun/moon/stars/clouds sky, progressive block-crack mining overlay, item drop entities with magnet pickup, falling sand/gravel, passive wildlife meat drops (cow/pig/chicken added), zombies alongside Crag Stalkers, shovels, and Minecraft third-person camera (exact 1P rotation, 4.0-block clipped arm).

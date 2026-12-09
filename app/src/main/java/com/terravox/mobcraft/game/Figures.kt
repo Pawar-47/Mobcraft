@@ -111,41 +111,84 @@ object Figures {
         return FigureWithLimbs(figure, listOf(legL, legR), listOf(armL, armR), emptyList())
     }
 
-    /** Port of buildCreatureMesh (wildlife.ts). */
+    /** Port of buildCreatureMesh (wildlife.ts) extended with Minecraft-style species. */
     fun buildCreatureFigure(species: String): FigureWithLimbs {
         val figure = BoxFigure()
         val coatHex = when (species) {
             "sheep" -> 0xf2efe6
             "stag" -> 0x9c6840
-            else -> 0x5c4438
+            "cow" -> 0x4a3a30
+            "pig" -> 0xf0a0a8
+            "chicken" -> 0xf2f2ee
+            else -> 0x5c4438 // boar
         }
         val accentHex = when (species) {
             "sheep" -> 0x3b3530
             "stag" -> 0xd9c2a3
+            "cow" -> 0xf2efe6
+            "pig" -> 0xc9798a
+            "chicken" -> 0xe8b428
             else -> 0x2f2521
         }
         val coat = boxColor(coatHex)
         val accent = boxColor(accentHex)
         val eye = boxColor(0x16181c)
 
-        val torsoW = if (species == "sheep") 0.62 else 0.52
-        figure.addPart(BoxPart(0.0, 0.62, 0.0, 0.0, 0.0, 0.0, torsoW, 0.48, 0.92, coat))
-        figure.addPart(BoxPart(0.0, 0.72, -0.5, 0.0, 0.0, 0.0, 0.16, 0.16, 0.16, accent))
+        val torsoW = when (species) {
+            "sheep" -> 0.62
+            "cow" -> 0.60
+            "pig" -> 0.58
+            "chicken" -> 0.34
+            else -> 0.52
+        }
+        val torsoH = if (species == "chicken") 0.34 else 0.48
+        val torsoD = when (species) {
+            "cow" -> 0.95
+            "pig" -> 0.92
+            "chicken" -> 0.45
+            else -> 0.92
+        }
+        val torsoY = if (species == "chicken") 0.42 else 0.62
+        figure.addPart(BoxPart(0.0, torsoY, 0.0, 0.0, 0.0, 0.0, torsoW, torsoH, torsoD, coat))
+        val tailZ = -(torsoD / 2)
+        figure.addPart(BoxPart(0.0, torsoY + 0.1, tailZ, 0.0, 0.0, 0.0, 0.16, 0.16, 0.16, accent))
 
-        val legGeoW = 0.15; val legGeoH = 0.42; val legGeoD = 0.15
-        val legL1 = figure.addPart(BoxPart(-0.18, 0.21, 0.3, 0.0, 0.0, 0.0, legGeoW, legGeoH, legGeoD, accent))
-        val legL2 = figure.addPart(BoxPart(0.18, 0.21, 0.3, 0.0, 0.0, 0.0, legGeoW, legGeoH, legGeoD, accent))
-        val legL3 = figure.addPart(BoxPart(-0.18, 0.21, -0.3, 0.0, 0.0, 0.0, legGeoW, legGeoH, legGeoD, accent))
-        val legL4 = figure.addPart(BoxPart(0.18, 0.21, -0.3, 0.0, 0.0, 0.0, legGeoW, legGeoH, legGeoD, accent))
+        val legW = if (species == "chicken") 0.07 else 0.15
+        val legH = if (species == "chicken") 0.22 else 0.42
+        val legX = if (species == "chicken") 0.09 else 0.18
+        val legZ = when (species) {
+            "cow", "pig" -> 0.3
+            "chicken" -> 0.12
+            else -> 0.3
+        }
+        val legY = legH / 2
+        val legL1 = figure.addPart(BoxPart(-legX, legY, legZ, 0.0, 0.0, 0.0, legW, legH, legW, accent))
+        val legL2 = figure.addPart(BoxPart(legX, legY, legZ, 0.0, 0.0, 0.0, legW, legH, legW, accent))
+        val legL3 = figure.addPart(BoxPart(-legX, legY, -legZ, 0.0, 0.0, 0.0, legW, legH, legW, accent))
+        val legL4 = figure.addPart(BoxPart(legX, legY, -legZ, 0.0, 0.0, 0.0, legW, legH, legW, accent))
 
         // Head group pivot
-        val headPivotY = if (species == "stag") 0.94 else 0.72
-        val headPivotX = 0.0; val headPivotZ = 0.5
+        val headPivotY = when (species) {
+            "stag" -> 0.94
+            "cow" -> 0.95
+            "pig" -> 0.85
+            "chicken" -> 0.68
+            else -> 0.72
+        }
+        val headPivotX = 0.0
+        val headPivotZ = torsoD / 2
+        val headSize = if (species == "chicken") 0.22 else 0.34
         val headParts = ArrayList<BoxPart>()
-        headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.0, 0.0, 0.0, 0.34, 0.32, 0.38, if (species == "sheep") accent else coat)))
-        headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.0, -0.05, 0.22, 0.22, 0.16, 0.14, accent)))
-        headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, -0.16, 0.05, 0.11, 0.06, 0.06, 0.06, eye)))
-        headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.16, 0.05, 0.11, 0.06, 0.06, 0.06, eye)))
+        headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.0, 0.0, 0.0, headSize, headSize, headSize * 1.15, if (species == "sheep") accent else coat)))
+        if (species != "chicken") {
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.0, -0.05, headSize * 0.65, 0.22, 0.16, 0.14, accent)))
+        } else {
+            // Beak
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.0, -0.02, headSize * 0.75, 0.10, 0.08, 0.10, accent)))
+        }
+        val eyeOff = headSize * 0.47
+        headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, -eyeOff, 0.05, headSize * 0.35, 0.06, 0.06, 0.06, eye)))
+        headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, eyeOff, 0.05, headSize * 0.35, 0.06, 0.06, 0.06, eye)))
 
         if (species == "stag") {
             val antler = boxColor(0xe4d5b7)
@@ -154,8 +197,38 @@ object Figures {
             headParts.add(leftAntler)
             headParts.add(rightAntler)
         }
+        if (species == "cow") {
+            // Horns
+            val horn = boxColor(0xe4d5b7)
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, -0.20, 0.18, 0.0, 0.06, 0.14, 0.06, horn)))
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.20, 0.18, 0.0, 0.06, 0.14, 0.06, horn)))
+        }
 
         return FigureWithLimbs(figure, listOf(legL1, legL2, legL3, legL4), emptyList(), headParts)
+    }
+
+    /** Minecraft-style Zombie: green humanoid, teal tunic, purple trousers. */
+    fun buildZombieFigure(): FigureWithLimbs {
+        val figure = BoxFigure()
+        val skin = boxColor(0x44a044)
+        val shirt = boxColor(0x2e6e63)
+        val trousers = boxColor(0x3b2a63)
+        val eye = boxColor(0x101a10)
+
+        val legL = figure.addPart(BoxPart(-0.11, 0.33, 0.0, 0.0, 0.0, 0.0, 0.18, 0.66, 0.18, trousers))
+        val legR = figure.addPart(BoxPart(0.11, 0.33, 0.0, 0.0, 0.0, 0.0, 0.18, 0.66, 0.18, trousers))
+        figure.addPart(BoxPart(0.0, 0.98, 0.0, 0.0, 0.0, 0.0, 0.46, 0.64, 0.26, shirt))
+        // Zombie arms reach forward
+        val armL = figure.addPart(BoxPart(-0.31, 1.14, 0.14, 0.0, 0.0, 0.0, 0.15, 0.56, 0.15, skin, rotX = -1.35))
+        val armR = figure.addPart(BoxPart(0.31, 1.14, 0.14, 0.0, 0.0, 0.0, 0.15, 0.56, 0.15, skin, rotX = -1.35))
+
+        val hx = 0.0; val hy = 1.5; val hz = 0.0
+        val headParts = ArrayList<BoxPart>()
+        headParts.add(figure.addPart(BoxPart(hx, hy, hz, 0.0, 0.0, 0.0, 0.38, 0.38, 0.38, skin)))
+        headParts.add(figure.addPart(BoxPart(hx, hy, hz, -0.09, 0.03, 0.19, 0.06, 0.06, 0.04, eye)))
+        headParts.add(figure.addPart(BoxPart(hx, hy, hz, 0.09, 0.03, 0.19, 0.06, 0.06, 0.04, eye)))
+
+        return FigureWithLimbs(figure, listOf(legL, legR), listOf(armL, armR), headParts)
     }
 
     /** Port of buildSettlerMesh (settlers.ts). */

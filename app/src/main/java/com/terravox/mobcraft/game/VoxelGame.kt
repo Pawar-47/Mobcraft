@@ -64,6 +64,18 @@ class ParticlePiece(
     var color: Int, // 0xRRGGBB
 )
 
+/** Minecraft-style item drop entity: spins, bobs, falls, and magnetizes to the player. */
+class ItemDrop(
+    val itemId: Int,
+    val count: Int,
+    var x: Double,
+    var y: Double,
+    var z: Double,
+    var vy: Double,
+    var age: Double,
+    var spin: Double,
+)
+
 /** Bridge the game uses to hand mesh data and unload events to the GL renderer. */
 interface RenderBridge {
     fun enqueueMesh(column: MeshedColumn)
@@ -163,6 +175,8 @@ class VoxelGame(
 
     fun getFov(): Double = currentFov
 
+    fun getMiningProgress(): Double = miningProgress
+
     // World
     var seed = "TERRA-409"
         private set
@@ -188,6 +202,9 @@ class VoxelGame(
     private val particles = ArrayList<ParticlePiece>(maxParticles)
     var particleList: List<ParticlePiece> = emptyList()
         private set
+
+    // Item drop entities (Minecraft parity)
+    val itemDrops = ArrayList<ItemDrop>()
 
     // Render state read by GLRenderer each frame
     var camX = 8.0; var camY = 60.0; var camZ = 8.0
@@ -665,20 +682,34 @@ class VoxelGame(
         val dmg = held?.let { itemDef(it.itemId)?.attackDamage ?: 2 } ?: 2
 
         val res = hostiles.tryAttack(eyeX, eyeY, eyeZ, dir[0], dir[1], dir[2], dmg)
+        var hitSomething = res.hit
         if (res.hit) {
             attackCooldown = 0.28
             sfx.playBreak(res.killed)
             if (res.killed && res.dropItem > 0) {
-                giveItem(res.dropItem, res.dropCount)
+                spawnItemDrop(res.dropItem, res.dropCount, res.deathX, res.deathY, res.deathZ)
             }
             if (mode == GameMode.SURVIVAL && held != null && held.durability >= 0) {
                 held.durability -= 1
                 if (held.durability <= 0) inventory[selectedHotbar] = null
                 callbacks.onInventoryChange(inventory.copyOf(), selectedHotbar)
             }
-            return true
+        } else {
+            // Minecraft parity: passive wildlife drops meat when killed
+            val wildlifeDrop = wildlife.tryAttack(eyeX, eyeY, eyeZ, dir[0], dir[1], dir[2], dmg)
+            if (wildlifeDrop != null) {
+                hitSomething = true
+                attackCooldown = 0.28
+                sfx.playBreak(false)
+                spawnItemDrop(wildlifeDrop.itemId, wildlifeDrop.count, eyeX + dir[0] * 2.0, eyeY + dir[1] * 2.0 - 0.4, eyeZ + dir[2] * 2.0)
+                if (mode == GameMode.SURVIVAL && held != null && held.durability >= 0) {
+                    held.durability -= 1
+                    if (held.durability <= 0) inventory[selectedHotbar] = null
+                    callbacks.onInventoryChange(inventory.copyOf(), selectedHotbar)
+                }
+            }
         }
-        return false
+        return hitSomething
     }
 
     private fun tryPlaceOrUse() {
@@ -811,6 +842,7 @@ class VoxelGame(
         if (miningProgress >= 1.0) {
             miningProgress = 0.0
             setBlockAndSync(hit.bx, hit.by, hit.bz, BlockId.AIR)
+            applyGravityColumn(hit.bx, hit.by, hit.bz)
 
             val isRare = hit.blockId == BlockId.AETHERITE_ORE ||
                 hit.blockId == BlockId.DIAMOND_ORE ||
@@ -818,13 +850,14 @@ class VoxelGame(
                 hit.blockId == BlockId.EMERALD_ORE
             sfx.playBreak(isRare)
             val dropDef = if (bDef.dropItem > 0) itemDef(bDef.dropItem) else null
-            spawnBreakParticles(hit.bx, hit.by, hit.bz, dropDef?.color ?: 0x8b9198)
+            spawnBreakParticles(hit.bx.toDouble(), hit.by.toDouble(), hit.bz.toDouble(), dropDef?.color ?: 0x8b9198)
 
             if (mode == GameMode.SURVIVAL) {
                 val held = inventory[selectedHotbar]
                 val heldTier = held?.let { itemDef(it.itemId)?.toolTier ?: ToolTier.HAND } ?: ToolTier.HAND
+                // Minecraft parity: blocks drop item entities, not direct inventory grants
                 if (bDef.dropItem > 0 && heldTier >= bDef.requiredTier) {
-                    giveItem(bDef.dropItem, bDef.dropCount)
+                    spawnItemDrop(bDef.dropItem, bDef.dropCount, hit.bx + 0.5, hit.by + 0.4, hit.bz + 0.5)
                 }
                 if (held != null && held.durability >= 0) {
                     held.durability -= 1
@@ -832,6 +865,71 @@ class VoxelGame(
                     callbacks.onInventoryChange(inventory.copyOf(), selectedHotbar)
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------- item drops & gravity
+
+    fun spawnItemDrop(itemId: Int, count: Int, x: Double, y: Double, z: Double) {
+        if (itemDrops.size >= 64) itemDrops.removeAt(0)
+        itemDrops.add(ItemDrop(itemId, count, x, y, z, 2.0, 0.0, Math.random() * Math.PI * 2))
+    }
+
+    private fun updateItemDrops(dt: Double) {
+        var i = itemDrops.size - 1
+        while (i >= 0) {
+            val d = itemDrops[i]
+            d.age += dt
+            d.spin += dt * 2.4
+
+            // Gravity + ground snap
+            d.vy -= 18.0 * dt
+            val nextY = d.y + d.vy * dt
+            val foot = getBlockAt(Math.floor(d.x).toInt(), Math.floor(nextY - 0.15).toInt(), Math.floor(d.z).toInt())
+            if ((blockDef(foot)?.isSolid ?: false) && d.vy <= 0) {
+                d.y = Math.floor(nextY - 0.15) + 1.15
+                d.vy = 0.0
+            } else {
+                d.y = nextY
+            }
+
+            // Magnet pickup within 1.6 blocks (like Minecraft)
+            val dx = playerX - d.x
+            val dy = (playerY + 0.6) - d.y
+            val dz = playerZ - d.z
+            val distSq = dx * dx + dy * dy + dz * dz
+            if (d.age > 0.5 && distSq < 1.6 * 1.6) {
+                if (giveItem(d.itemId, d.count)) {
+                    sfx.playPop()
+                    itemDrops.removeAt(i)
+                }
+            } else if (d.age > 300 || d.y < WORLD_MIN_Y - 12) {
+                itemDrops.removeAt(i)
+            }
+            i--
+        }
+    }
+
+    /**
+     * Minecraft block physics: when support is removed beneath sand or gravel,
+     * the whole stack falls to the first solid landing spot.
+     */
+    private fun applyGravityColumn(wx: Int, wy: Int, wz: Int) {
+        var y = wy + 1
+        var guard = 0
+        while (guard++ < 128) {
+            val b = getBlockAt(wx, y, wz)
+            if (b != BlockId.DRY_SAND && b != BlockId.GRAVEL) break
+            var land = y - 1
+            while (land > WORLD_MIN_Y && getBlockAt(wx, land, wz) == BlockId.AIR) land--
+            val target = land + 1
+            if (target != y) {
+                setBlockAndSync(wx, y, wz, BlockId.AIR)
+                setBlockAndSync(wx, target, wz, b)
+            } else {
+                break
+            }
+            y += 1
         }
     }
 
@@ -1046,22 +1144,29 @@ class VoxelGame(
             camX = eyeX; camY = eyeY + bobOffset; camZ = eyeZ
             camTargetX = eyeX + dirForCamera(0); camTargetY = eyeY + dirForCamera(1); camTargetZ = eyeZ + dirForCamera(2)
         } else {
-            val armSign = if (cameraMode == CameraMode.THIRD_BACK) -1.0 else 1.0
+            // Minecraft third-person: camera keeps the exact 1P pitch/yaw, arm = 4.0 blocks
+            // with a wall clip so it never enters terrain. THIRD_FRONT looks back at the player.
             val dir = DoubleArray(3)
             lookDirection(dir)
-            val armDirX = dir[0] * armSign
-            val armDirY = dir[1] * armSign
-            val armDirZ = dir[2] * armSign
-            val maxArm = 4.2
+            val maxArm = 4.0
+            val isBack = cameraMode == CameraMode.THIRD_BACK
+            val armSign = if (isBack) -1.0 else 1.0
             val wallHit = castVoxelRay(
                 eyeX, eyeY, eyeZ,
-                armDirX, armDirY, armDirZ, maxArm,
+                armSign * dir[0], armSign * dir[1], armSign * dir[2], maxArm,
             ) { wx, wy, wz -> getBlockAt(wx, wy, wz) }
-            val dist = if (wallHit != null) Math.max(0.55, wallHit.distance - 0.35) else maxArm
-            camX = eyeX + armDirX * dist
-            camY = eyeY + armDirY * dist + 0.15
-            camZ = eyeZ + armDirZ * dist
-            camTargetX = eyeX; camTargetY = eyeY; camTargetZ = eyeZ
+            val dist = if (wallHit != null) Math.max(0.5, wallHit.distance - 0.25) else maxArm
+            camX = eyeX + armSign * dir[0] * dist
+            camY = eyeY + armSign * dir[1] * dist
+            camZ = eyeZ + armSign * dir[2] * dist
+            if (isBack) {
+                // Same view rotation as first person (look far along the view vector)
+                camTargetX = eyeX + armSign * dir[0] * (dist + 8.0)
+                camTargetY = eyeY + armSign * dir[1] * (dist + 8.0)
+                camTargetZ = eyeZ + armSign * dir[2] * (dist + 8.0)
+            } else {
+                camTargetX = eyeX; camTargetY = eyeY; camTargetZ = eyeZ
+            }
         }
 
         // Sync held viewmodel + 3P Explorer avatar
@@ -1310,6 +1415,7 @@ class VoxelGame(
         drainWorkerResults()
         isNightFlag = updateSkyAndSun(dt)
         updateParticles(dt)
+        updateItemDrops(dt)
 
         if (playActive) {
             updatePlayer(dt)

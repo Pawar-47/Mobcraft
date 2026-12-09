@@ -68,6 +68,8 @@ class CreatureInstance(
     var state: String, // wander | graze | flee
     var timer: Double,
     var walkPhase: Double,
+    var hp: Int = 8,
+    var hurtFlash: Double = 0.0,
 )
 
 class WildlifeManager {
@@ -197,9 +199,18 @@ class WildlifeManager {
             if ((b == BlockId.MEADOW_TURF || b == BlockId.SNOWPACK) && above == BlockId.AIR) {
                 val species: String = when {
                     b == BlockId.SNOWPACK -> "sheep"
-                    Math.random() < 0.45 -> "stag"
-                    Math.random() < 0.5 -> "sheep"
-                    else -> "boar"
+                    else -> {
+                        // Minecraft-style passive roster: cows & pigs joined the plains,
+                        // chickens scratch around the meadows.
+                        when (Math.random()) {
+                            in 0.00..0.20 -> "stag"
+                            in 0.20..0.40 -> "sheep"
+                            in 0.40..0.60 -> "cow"
+                            in 0.60..0.75 -> "pig"
+                            in 0.75..0.88 -> "chicken"
+                            else -> "boar"
+                        }
+                    }
                 }
                 val limbs = Figures.buildCreatureFigure(species)
                 val c = CreatureInstance(
@@ -213,11 +224,57 @@ class WildlifeManager {
                     "wander",
                     2 + Math.random() * 3,
                     0.0,
+                    hp = if (species == "chicken") 4 else 8,
                 )
                 creatures.add(c)
                 return
             }
         }
+    }
+
+    class AttackDrop(val itemId: Int, val count: Int)
+
+    /** Melee ray hit on passive wildlife; returns the meat drop when killed. */
+    fun tryAttack(
+        eyeX: Double,
+        eyeY: Double,
+        eyeZ: Double,
+        dirX: Double,
+        dirY: Double,
+        dirZ: Double,
+        damage: Int,
+    ): AttackDrop? {
+        for (i in creatures.indices) {
+            val c = creatures[i]
+            val dx = c.x - eyeX
+            val dy = c.y + 0.5 - eyeY
+            val dz = c.z - eyeZ
+            val proj = dx * dirX + dy * dirY + dz * dirZ
+            if (proj < 0 || proj > 4.2) continue
+            val perpSq = dx * dx + dy * dy + dz * dz - proj * proj
+            if (perpSq < 0.55) {
+                c.hp -= damage
+                c.hurtFlash = 0.25
+                c.vy = 3.0
+                // Panic flee
+                c.state = "flee"
+                c.yaw = atan2(c.x - eyeX, c.z - eyeZ)
+                c.timer = 2.0
+                if (c.hp <= 0) {
+                    creatures.removeAt(i)
+                    val (itemId, count) = when (c.species) {
+                        "cow" -> Pair(ItemId.RAW_BEEF, 2)
+                        "pig" -> Pair(ItemId.PORKCHOP, 2)
+                        "chicken" -> Pair(ItemId.RAW_CHICKEN, 1)
+                        "boar" -> Pair(ItemId.PORKCHOP, 1)
+                        else -> Pair(ItemId.RAW_BEEF, 1)
+                    }
+                    return AttackDrop(itemId, count)
+                }
+                return null
+            }
+        }
+        return null
     }
 
     fun figures(): List<BoxFigure> {
@@ -434,9 +491,10 @@ class SettlerManager {
 // Hostiles — Crag Stalker
 // ---------------------------------------------------------------------------
 
-class CragStalker(
+class HostileMob(
     val id: Int,
     val limbs: FigureWithLimbs,
+    val isZombie: Boolean,
     var x: Double,
     var y: Double,
     var z: Double,
@@ -451,7 +509,7 @@ class CragStalker(
 )
 
 class HostileManager {
-    private val stalkers = ArrayList<CragStalker>()
+    private val mobs = ArrayList<HostileMob>()
     private var nextId = 1
     private var spawnTimer = 2.0
 
@@ -467,21 +525,21 @@ class HostileManager {
     ) {
         spawnTimer -= dt
         val allowHostiles = isSurvival && (isNight || py < 26)
-        if (allowHostiles && stalkers.size < 4 && spawnTimer <= 0) {
+        if (allowHostiles && mobs.size < 5 && spawnTimer <= 0) {
             spawnTimer = 3.5
             trySpawn(px, py, pz, getBlock)
         }
 
-        var i = stalkers.size - 1
+        var i = mobs.size - 1
         while (i >= 0) {
-            val m = stalkers[i]
+            val m = mobs[i]
             val figure = m.limbs.figure
             val dist = hypot(m.x - px, m.z - pz)
 
             // Despawn in daylight surface or if far away
             if (dist > 46 || (!isNight && m.y > 30 && dist > 20)) {
                 figure.visible = false
-                stalkers.removeAt(i)
+                mobs.removeAt(i)
                 i--
                 continue
             }
@@ -501,8 +559,8 @@ class HostileManager {
             val dirZ = pz - m.z
             m.yaw = atan2(dirX, dirZ)
 
-            if (isSurvival && dist < 20 && dist > 1.55) {
-                val speed = 2.95
+            val speed = if (m.isZombie) 2.4 else 2.95
+            if (dist < 20 && dist > 1.55) {
                 val nx = m.x + sin(m.yaw) * speed * dt
                 val nz = m.z + kotlin.math.cos(m.yaw) * speed * dt
                 val bx = Math.floor(nx).toInt()
@@ -525,18 +583,25 @@ class HostileManager {
             }
 
             // Telegraph windup + melee hit
-            if (isSurvival && dist <= 1.85 && Math.abs(m.y - py) < 1.8) {
+            val windupTime = if (m.isZombie) 0.9 else 0.75
+            if (dist <= 1.85 && Math.abs(m.y - py) < 1.8) {
                 m.windup += dt
                 m.limbs.arms[0].rotX = -1.4
                 m.limbs.arms[1].rotX = -1.4
-                if (m.windup >= 0.75) {
+                if (m.windup >= windupTime) {
                     m.windup = 0.0
                     onDamagePlayer(3)
                 }
             } else {
                 m.windup = Math.max(0.0, m.windup - dt)
-                m.limbs.arms[0].rotX = -0.7
-                m.limbs.arms[1].rotX = -0.7
+                if (m.isZombie) {
+                    // Zombie arms stay raised toward the player
+                    m.limbs.arms[0].rotX = -1.35
+                    m.limbs.arms[1].rotX = -1.35
+                } else {
+                    m.limbs.arms[0].rotX = -0.7
+                    m.limbs.arms[1].rotX = -0.7
+                }
             }
 
             // Gravity
@@ -553,7 +618,7 @@ class HostileManager {
         }
     }
 
-    class AttackResult(val hit: Boolean, val killed: Boolean, val dropItem: Int, val dropCount: Int)
+    class AttackResult(val hit: Boolean, val killed: Boolean, val dropItem: Int, val dropCount: Int, val deathX: Double = 0.0, val deathY: Double = 0.0, val deathZ: Double = 0.0)
 
     fun tryAttack(
         eyeX: Double,
@@ -564,8 +629,8 @@ class HostileManager {
         dirZ: Double,
         damage: Int,
     ): AttackResult {
-        for (i in stalkers.indices) {
-            val m = stalkers[i]
+        for (i in mobs.indices) {
+            val m = mobs[i]
             val dx = m.x - eyeX
             val dy = m.y + 1.0 - eyeY
             val dz = m.z - eyeZ
@@ -579,14 +644,22 @@ class HostileManager {
                 m.vz = dirZ * 7.5
                 m.vy = 3.2
                 if (m.hp <= 0) {
-                    m.limbs.figure.visible = false
-                    stalkers.removeAt(i)
+                    val dx = m.x
+                    val dy = m.y
+                    val dz = m.z
+                    mobs.removeAt(i)
+                    if (m.isZombie) {
+                        return AttackResult(true, true, ItemId.ROTTEN_FLESH, 1 + (Math.random() * 2).toInt(), dx, dy, dz)
+                    }
                     val rare = Math.random() < 0.35
                     return AttackResult(
                         true,
                         true,
                         if (rare) ItemId.AETHERITE_CRYSTAL else ItemId.COAL,
                         if (rare) 1 else 2,
+                        dx,
+                        dy,
+                        dz,
                     )
                 }
                 return AttackResult(true, false, -1, 0)
@@ -611,10 +684,12 @@ class HostileManager {
             val a1 = getBlock(Math.floor(sx).toInt(), y + 1, Math.floor(sz).toInt())
             val a2 = getBlock(Math.floor(sx).toInt(), y + 2, Math.floor(sz).toInt())
             if ((blockDef(b)?.isSolid ?: false) && a1 == BlockId.AIR && a2 == BlockId.AIR) {
-                val limbs = Figures.buildStalkerFigure()
-                val m = CragStalker(
+                val isZombie = Math.random() < 0.5
+                val limbs = if (isZombie) Figures.buildZombieFigure() else Figures.buildStalkerFigure()
+                val m = HostileMob(
                     nextId++,
                     limbs,
+                    isZombie,
                     sx,
                     y + 1.0,
                     sz,
@@ -622,24 +697,24 @@ class HostileManager {
                     0.0,
                     0.0,
                     Math.random() * Math.PI * 2,
-                    14,
+                    if (isZombie) 12 else 14,
                     0.0,
                     0.0,
                     0.0,
                 )
-                stalkers.add(m)
+                mobs.add(m)
                 return
             }
         }
     }
 
     fun figures(): List<BoxFigure> {
-        val out = ArrayList<BoxFigure>(stalkers.size)
-        for (m in stalkers) out.add(m.limbs.figure)
+        val out = ArrayList<BoxFigure>(mobs.size)
+        for (m in mobs) out.add(m.limbs.figure)
         return out
     }
 
     fun clear() {
-        stalkers.clear()
+        mobs.clear()
     }
 }

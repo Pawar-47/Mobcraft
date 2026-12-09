@@ -38,6 +38,7 @@ class GLRenderer(
     private var tUcamPos = 0
     private var tUlightMul = 0
     private var tUalpha = 0
+    private var tUuvOffset = 0
     private var tApos = 0
     private var tAuv = 0
     private var tAcol = 0
@@ -55,6 +56,7 @@ class GLRenderer(
     // Line uniforms/attribs
     private var lUvp = 0
     private var lUcolor = 0
+    private var lUpointSize = 0
     private var lApos = 0
 
     // ---------------------------------------------------------------- geometry
@@ -131,6 +133,7 @@ class GLRenderer(
             uniform mat4 uMvp;
             uniform vec3 uCamPos;
             uniform vec2 uFogRange;
+            uniform vec2 uUvOffset;
             attribute vec3 aPos;
             attribute vec2 aUv;
             attribute vec3 aCol;
@@ -139,7 +142,7 @@ class GLRenderer(
             varying float vFog;
             void main() {
                 gl_Position = uMvp * vec4(aPos, 1.0);
-                vUv = aUv;
+                vUv = aUv + uUvOffset;
                 vCol = aCol;
                 float d = distance(aPos, uCamPos);
                 vFog = clamp((d - uFogRange.x) / max(0.001, uFogRange.y - uFogRange.x), 0.0, 1.0);
@@ -201,8 +204,12 @@ class GLRenderer(
 
         val lineVs = """
             uniform mat4 uMvp;
+            uniform float uPointSize;
             attribute vec3 aPos;
-            void main() { gl_Position = uMvp * vec4(aPos, 1.0); }
+            void main() {
+                gl_Position = uMvp * vec4(aPos, 1.0);
+                gl_PointSize = uPointSize;
+            }
         """.trimIndent()
 
         val lineFs = """
@@ -222,6 +229,7 @@ class GLRenderer(
         tUcamPos = GL.glGetUniformLocation(terrainProgram, "uCamPos")
         tUlightMul = GL.glGetUniformLocation(terrainProgram, "uLightMul")
         tUalpha = GL.glGetUniformLocation(terrainProgram, "uAlpha")
+        tUuvOffset = GL.glGetUniformLocation(terrainProgram, "uUvOffset")
         tApos = GL.glGetAttribLocation(terrainProgram, "aPos")
         tAuv = GL.glGetAttribLocation(terrainProgram, "aUv")
         tAcol = GL.glGetAttribLocation(terrainProgram, "aCol")
@@ -237,6 +245,7 @@ class GLRenderer(
 
         lUvp = GL.glGetUniformLocation(lineProgram, "uMvp")
         lUcolor = GL.glGetUniformLocation(lineProgram, "uColor")
+        lUpointSize = GL.glGetUniformLocation(lineProgram, "uPointSize")
         lApos = GL.glGetAttribLocation(lineProgram, "aPos")
 
         createStaticGeometry()
@@ -320,6 +329,166 @@ class GLRenderer(
         GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, 0)
 
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
+        createSkyAndOverlayGeometry()
+    }
+
+    // --------------------------------------------------- sky & overlay geometry
+
+    private var sunQuadVbo = 0
+    private var moonQuadVbo = 0
+    private var cloudQuadVbo = 0
+    private var crackCubeVbo = 0
+    private var crackCubeIbo = 0
+    private var starVbo = 0
+    private val starCount = 120
+    private var crackCubeIndexCount = 0
+
+    private fun tileUv(tile: Int): DoubleArray {
+        val colIdx = tile % 16
+        val rowIdx = tile / 16
+        val pad = 0.0018
+        return doubleArrayOf(
+            colIdx / 16.0 + pad,
+            1.0 - (rowIdx + 1) / 16.0 + pad,
+            (colIdx + 1) / 16.0 - pad,
+            1.0 - rowIdx / 16.0 - pad,
+        )
+    }
+
+    /** Builds a camera-facing quad (6 verts) in terrain format for an atlas tile. */
+    private fun makeQuadTile(tile: Int): FloatArray {
+        val uv = tileUv(tile)
+        val u0 = uv[0].toFloat(); val v0 = uv[1].toFloat(); val u1 = uv[2].toFloat(); val v1 = uv[3].toFloat()
+        val verts = FloatArray(6 * 8)
+        val xs = floatArrayOf(-0.5f, 0.5f, 0.5f, -0.5f)
+        val ys = floatArrayOf(-0.5f, -0.5f, 0.5f, 0.5f)
+        val us = floatArrayOf(u0, u1, u1, u0)
+        val vs = floatArrayOf(v0, v0, v1, v1)
+        val order = intArrayOf(0, 1, 2, 0, 2, 3)
+        for (i in 0 until 6) {
+            val c = order[i]
+            verts[i * 8] = xs[c]
+            verts[i * 8 + 1] = ys[c]
+            verts[i * 8 + 2] = 0f
+            verts[i * 8 + 3] = us[c]
+            verts[i * 8 + 4] = vs[c]
+            verts[i * 8 + 5] = 1f; verts[i * 8 + 6] = 1f; verts[i * 8 + 7] = 1f
+        }
+        return verts
+    }
+
+    private fun createSkyAndOverlayGeometry() {
+        val sun = makeQuadTile(52)
+        val moon = makeQuadTile(53)
+        val cloud = makeQuadTile(54)
+        val ids = IntArray(3)
+        GL.glGenBuffers(3, ids, 0)
+        sunQuadVbo = ids[0]
+        moonQuadVbo = ids[1]
+        cloudQuadVbo = ids[2]
+        for ((vbo, data) in listOf(Pair(sunQuadVbo, sun), Pair(moonQuadVbo, moon), Pair(cloudQuadVbo, cloud))) {
+            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
+            GL.glBufferData(GL.GL_ARRAY_BUFFER, data.size * 4, floatBuffer(data), GL.GL_STATIC_DRAW)
+        }
+
+        // Crack overlay cube (24 verts with crack-tile UVs, 36 indices)
+        val uv = tileUv(48)
+        val u0 = uv[0].toFloat(); val v0 = uv[1].toFloat(); val u1 = uv[2].toFloat(); val v1 = uv[3].toFloat()
+        val faces = arrayOf(
+            arrayOf(floatArrayOf(0f, 1f, 0f), floatArrayOf(-0.5f, 0.5f, -0.5f), floatArrayOf(-0.5f, 0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, -0.5f)),
+            arrayOf(floatArrayOf(0f, -1f, 0f), floatArrayOf(-0.5f, -0.5f, 0.5f), floatArrayOf(-0.5f, -0.5f, -0.5f), floatArrayOf(0.5f, -0.5f, -0.5f), floatArrayOf(0.5f, -0.5f, 0.5f)),
+            arrayOf(floatArrayOf(1f, 0f, 0f), floatArrayOf(0.5f, -0.5f, 0.5f), floatArrayOf(0.5f, -0.5f, -0.5f), floatArrayOf(0.5f, 0.5f, -0.5f), floatArrayOf(0.5f, 0.5f, 0.5f)),
+            arrayOf(floatArrayOf(-1f, 0f, 0f), floatArrayOf(-0.5f, -0.5f, -0.5f), floatArrayOf(-0.5f, -0.5f, 0.5f), floatArrayOf(-0.5f, 0.5f, 0.5f), floatArrayOf(-0.5f, 0.5f, -0.5f)),
+            arrayOf(floatArrayOf(0f, 0f, 1f), floatArrayOf(-0.5f, -0.5f, 0.5f), floatArrayOf(0.5f, -0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, 0.5f), floatArrayOf(-0.5f, 0.5f, 0.5f)),
+            arrayOf(floatArrayOf(0f, 0f, -1f), floatArrayOf(0.5f, -0.5f, -0.5f), floatArrayOf(-0.5f, -0.5f, -0.5f), floatArrayOf(-0.5f, 0.5f, -0.5f), floatArrayOf(0.5f, 0.5f, -0.5f)),
+        )
+        val faceUvs = arrayOf(floatArrayOf(u0, v0), floatArrayOf(u1, v0), floatArrayOf(u1, v1), floatArrayOf(u0, v1))
+        val crackVerts = FloatArray(24 * 8)
+        val crackIndices = IntArray(36)
+        var vi = 0
+        var ii = 0
+        for (f in faces) {
+            val base = vi / 8
+            for (c in 1..4) {
+                val p = f[c]
+                val fu = faceUvs[c - 1]
+                crackVerts[vi++] = p[0]; crackVerts[vi++] = p[1]; crackVerts[vi++] = p[2]
+                crackVerts[vi++] = fu[0]; crackVerts[vi++] = fu[1]
+                crackVerts[vi++] = 1f; crackVerts[vi++] = 1f; crackVerts[vi++] = 1f
+            }
+            crackIndices[ii++] = base; crackIndices[ii++] = base + 1; crackIndices[ii++] = base + 2
+            crackIndices[ii++] = base; crackIndices[ii++] = base + 2; crackIndices[ii++] = base + 3
+        }
+        crackCubeIndexCount = 36
+        val cids = IntArray(2)
+        GL.glGenBuffers(2, cids, 0)
+        crackCubeVbo = cids[0]
+        crackCubeIbo = cids[1]
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, crackCubeVbo)
+        GL.glBufferData(GL.GL_ARRAY_BUFFER, crackVerts.size * 4, floatBuffer(crackVerts), GL.GL_STATIC_DRAW)
+        GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, crackCubeIbo)
+        GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER, crackIndices.size * 4, intBuffer(crackIndices), GL.GL_STATIC_DRAW)
+
+        // Fixed star field on a sphere
+        val rng = com.terravox.mobcraft.noise.SeededRandom(4242)
+        val stars = FloatArray(starCount * 3)
+        for (i in 0 until starCount) {
+            val theta = rng.next() * Math.PI * 2
+            val z = rng.next() * 2.0 - 1.0
+            val r = Math.sqrt((1.0 - z * z).coerceAtLeast(0.0))
+            stars[i * 3] = (Math.cos(theta) * r * 180.0).toFloat()
+            stars[i * 3 + 1] = (z * 180.0).toFloat()
+            stars[i * 3 + 2] = (Math.sin(theta) * r * 180.0).toFloat()
+        }
+        val sids = IntArray(1)
+        GL.glGenBuffers(1, sids, 0)
+        starVbo = sids[0]
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, starVbo)
+        GL.glBufferData(GL.GL_ARRAY_BUFFER, stars.size * 4, floatBuffer(stars), GL.GL_STATIC_DRAW)
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
+        GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, 0)
+    }
+
+    private fun drawSkyQuad(vbo: Int, model: Mat4, alpha: Float, light: Float) {
+        Mat4.multiply(tmpMat, vpMat, model)
+        GL.glUniformMatrix4fv(tUvp, 1, false, tmpMat.m, 0)
+        GL.glUniform1f(tUalpha, alpha)
+        GL.glUniform3f(tUlightMul, light, light, light)
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
+        GL.glEnableVertexAttribArray(tApos)
+        GL.glEnableVertexAttribArray(tAuv)
+        GL.glEnableVertexAttribArray(tAcol)
+        GL.glVertexAttribPointer(tApos, 3, GL.GL_FLOAT, false, 32, 0)
+        GL.glVertexAttribPointer(tAuv, 2, GL.GL_FLOAT, false, 32, 12)
+        GL.glVertexAttribPointer(tAcol, 3, GL.GL_FLOAT, false, 32, 20)
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 6)
+        GL.glDisableVertexAttribArray(tApos)
+        GL.glDisableVertexAttribArray(tAuv)
+        GL.glDisableVertexAttribArray(tAcol)
+    }
+
+    /** Fills a billboard model matrix (right/up/forward columns + translation). */
+    private fun billboardMatrix(out: Mat4, cx: Double, cy: Double, cz: Double, size: Double) {
+        var fx = camTargetX - game.camX
+        var fy = camTargetY - game.camY
+        var fz = camTargetZ - game.camZ
+        val fl = Math.sqrt(fx * fx + fy * fy + fz * fz).coerceAtLeast(1e-6)
+        fx /= fl; fy /= fl; fz /= fl
+        // right = normalize(cross(forward, up))
+        var rx = fy * 0.0 - fz * 1.0
+        var ry = fz * 0.0 - fx * 0.0
+        var rz = fx * 1.0 - fy * 0.0
+        var rl = Math.sqrt(rx * rx + ry * ry + rz * rz).coerceAtLeast(1e-6)
+        rx /= rl; ry /= rl; rz /= rl
+        // up = cross(right, forward)
+        val ux = ry * fz - rz * fy
+        val uy = rz * fx - rx * fz
+        val uz = rx * fy - ry * fx
+        val m = out.m
+        m[0] = (rx * size).toFloat(); m[1] = (ry * size).toFloat(); m[2] = (rz * size).toFloat(); m[3] = 0f
+        m[4] = (ux * size).toFloat(); m[5] = (uy * size).toFloat(); m[6] = (uz * size).toFloat(); m[7] = 0f
+        m[8] = (fx * size).toFloat(); m[9] = (fy * size).toFloat(); m[10] = (fz * size).toFloat(); m[11] = 0f
+        m[12] = cx.toFloat(); m[13] = cy.toFloat(); m[14] = cz.toFloat(); m[15] = 1f
     }
 
     private fun floatBuffer(arr: FloatArray): FloatBuffer =
@@ -459,6 +628,81 @@ class GLRenderer(
         )
         Mat4.multiply(vpMat, projMat, viewMat)
 
+        // ---- Sky pass (sun, moon, stars, clouds) — drawn first, depth-write off
+        val sunAngle = (game.timeOfDay - 0.25) * Math.PI * 2
+        val sunY = kotlin.math.sin(sunAngle)
+        val sunX = kotlin.math.cos(sunAngle)
+        val daylight = MathUtils.clamp(sunY * 1.6 + 0.35, 0.0, 1.0)
+        val nightFactor = MathUtils.clamp(-sunY * 2.4, 0.0, 1.0)
+        GL.glUseProgram(terrainProgram)
+        GL.glActiveTexture(GL.GL_TEXTURE0)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
+        GL.glUniform1i(tUtex, 0)
+        GL.glUniform3f(tUfogColor, game.fogR, game.fogG, game.fogB)
+        GL.glUniform2f(tUfogRange, 9000f, 9500f)
+        GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
+        GL.glUniform2f(tUuvOffset, 0f, 0f)
+        GL.glDepthMask(false)
+        GL.glDisable(GL.GL_CULL_FACE)
+
+        // Stars rotate with the sun around the Z axis
+        GL.glUseProgram(lineProgram)
+        Mat4.setIdentity(modelMat)
+        val cz = kotlin.math.cos(sunAngle)
+        val sz = kotlin.math.sin(sunAngle)
+        modelMat.m[0] = cz.toFloat(); modelMat.m[4] = (-sz).toFloat()
+        modelMat.m[1] = sz.toFloat(); modelMat.m[5] = cz.toFloat()
+        modelMat.m[12] = game.camX.toFloat(); modelMat.m[13] = game.camY.toFloat(); modelMat.m[14] = game.camZ.toFloat()
+        Mat4.multiply(tmpMat, vpMat, modelMat)
+        GL.glUniformMatrix4fv(lUvp, 1, false, tmpMat.m, 0)
+        GL.glUniform4f(lUcolor, 1f, 1f, 1f, (nightFactor * 0.9).toFloat())
+        GL.glUniform1f(lUpointSize, 2f)
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, starVbo)
+        GL.glEnableVertexAttribArray(lApos)
+        GL.glVertexAttribPointer(lApos, 3, GL.GL_FLOAT, false, 12, 0)
+        GL.glDrawArrays(GL.GL_POINTS, 0, starCount)
+        GL.glDisableVertexAttribArray(lApos)
+
+        // Sun & moon billboards
+        GL.glUseProgram(terrainProgram)
+        run {
+            val dist = 170.0
+            val sunAlpha = MathUtils.clamp(sunY * 3.0 + 0.4, 0.0, 1.0).toFloat()
+            if (sunAlpha > 0.01) {
+                billboardMatrix(modelMat, game.camX + sunX * dist, game.camY + sunY * dist, game.camZ + 0.15 * dist, 26.0)
+                drawSkyQuad(sunQuadVbo, modelMat, sunAlpha, 1f)
+            }
+            val moonAlpha = MathUtils.clamp(-sunY * 3.0 + 0.4, 0.0, 1.0).toFloat()
+            if (moonAlpha > 0.01) {
+                billboardMatrix(modelMat, game.camX - sunX * dist, game.camY - sunY * dist, game.camZ - 0.15 * dist, 20.0)
+                drawSkyQuad(moonQuadVbo, modelMat, moonAlpha, 0.9f)
+            }
+        }
+
+        // Drifting clouds (deterministic puff grid, Minecraft-style flat layer at y=96)
+        val cloudLight = (0.45 + daylight * 0.65).toFloat()
+        run {
+            val cell = 96.0
+            val wind = (game.timeOfDay * 2400.0) % cell
+            val camCellX = Math.floor((game.camX - wind) / cell).toInt()
+            val camCellZ = Math.floor(game.camZ / cell).toInt()
+            for (dz in -3..3) {
+                for (dx in -3..3) {
+                    val cx0 = camCellX + dx
+                    val cz0 = camCellZ + dz
+                    val h = (cx0 * 73856093) xor (cz0 * 19349663)
+                    if ((h shr 5) and 3 == 0) continue
+                    val px = cx0 * cell + (h and 63) + wind
+                    val pz = cz0 * cell + ((h shr 8) and 63)
+                    val size = 40.0 + ((h shr 12) and 31)
+                    Mat4.composeTrs(modelMat, px, 96.0, pz, 0.0, 0.0, size, size, size)
+                    drawSkyQuad(cloudQuadVbo, modelMat, 0.7f, cloudLight)
+                }
+            }
+        }
+        GL.glDepthMask(true)
+        GL.glEnable(GL.GL_CULL_FACE)
+
         // ---- Opaque terrain pass
         GL.glUseProgram(terrainProgram)
         GL.glActiveTexture(GL.GL_TEXTURE0)
@@ -469,6 +713,7 @@ class GLRenderer(
         GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
         GL.glUniform3f(tUlightMul, game.lightMul, game.lightMul, game.lightMul)
         GL.glUniform1f(tUalpha, 1f)
+        GL.glUniform2f(tUuvOffset, 0f, 0f)
         GL.glDepthMask(true)
         GL.glDisable(GL.GL_BLEND)
 
@@ -531,6 +776,20 @@ class GLRenderer(
             GL.glDrawElements(GL.GL_TRIANGLES, cubeIndexCount, GL.GL_UNSIGNED_INT, 0)
         }
 
+        // Minecraft-style item drop entities (spinning, bobbing mini-cubes)
+        for (d in game.itemDrops) {
+            val def = com.terravox.mobcraft.engine.itemDef(d.itemId) ?: continue
+            val bob = Math.sin(d.age * 3.0) * 0.06 + 0.25
+            Mat4.composeTrs(modelMat, d.x, d.y + bob, d.z, d.spin, 0.0, 0.25, 0.25, 0.25)
+            Mat4.multiply(tmpMat, vpMat, modelMat)
+            GL.glUniformMatrix4fv(sUvp, 1, false, tmpMat.m, 0)
+            val r = ((def.color shr 16) and 255) / 255f
+            val g = ((def.color shr 8) and 255) / 255f
+            val b = (def.color and 255) / 255f
+            GL.glUniform3f(sUcolor, r, g, b)
+            GL.glDrawElements(GL.GL_TRIANGLES, cubeIndexCount, GL.GL_UNSIGNED_INT, 0)
+        }
+
         GL.glDisableVertexAttribArray(sApos)
         GL.glDisableVertexAttribArray(sAnormal)
 
@@ -541,11 +800,46 @@ class GLRenderer(
             Mat4.multiply(tmpMat, vpMat, modelMat)
             GL.glUniformMatrix4fv(lUvp, 1, false, tmpMat.m, 0)
             GL.glUniform4f(lUcolor, 1f, 1f, 1f, 0.85f)
+            GL.glUniform1f(lUpointSize, 1f)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, lineVbo)
             GL.glEnableVertexAttribArray(lApos)
             GL.glVertexAttribPointer(lApos, 3, GL.GL_FLOAT, false, 12, 0)
             GL.glDrawArrays(GL.GL_LINES, 0, 24)
             GL.glDisableVertexAttribArray(lApos)
+        }
+
+        // ---- Mining crack overlay (Minecraft-style progressive cracks on the target block)
+        val progress = game.getMiningProgress()
+        if (game.highlightVisible && progress > 0.03) {
+            val stage = 1 + Math.min(3, (progress * 4).toInt())
+            GL.glUseProgram(terrainProgram)
+            GL.glActiveTexture(GL.GL_TEXTURE0)
+            GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
+            GL.glUniform1i(tUtex, 0)
+            GL.glUniform3f(tUfogColor, game.fogR, game.fogG, game.fogB)
+            GL.glUniform2f(tUfogRange, 9000f, 9500f)
+            GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
+            GL.glUniform3f(tUlightMul, 1f, 1f, 1f)
+            GL.glUniform1f(tUalpha, 0.85f)
+            GL.glUniform2f(tUuvOffset, (stage - 1) / 16f, 0f)
+            GL.glEnable(GL.GL_BLEND)
+            GL.glDepthMask(false)
+            Mat4.composeTs(modelMat, game.highlightX, game.highlightY, game.highlightZ, 1.002)
+            Mat4.multiply(tmpMat, vpMat, modelMat)
+            GL.glUniformMatrix4fv(tUvp, 1, false, tmpMat.m, 0)
+            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, crackCubeVbo)
+            GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, crackCubeIbo)
+            GL.glEnableVertexAttribArray(tApos)
+            GL.glEnableVertexAttribArray(tAuv)
+            GL.glEnableVertexAttribArray(tAcol)
+            GL.glVertexAttribPointer(tApos, 3, GL.GL_FLOAT, false, 32, 0)
+            GL.glVertexAttribPointer(tAuv, 2, GL.GL_FLOAT, false, 32, 12)
+            GL.glVertexAttribPointer(tAcol, 3, GL.GL_FLOAT, false, 32, 20)
+            GL.glDrawElements(GL.GL_TRIANGLES, crackCubeIndexCount, GL.GL_UNSIGNED_INT, 0)
+            GL.glDisableVertexAttribArray(tApos)
+            GL.glDisableVertexAttribArray(tAuv)
+            GL.glDisableVertexAttribArray(tAcol)
+            GL.glDepthMask(true)
         }
 
         // ---- Water pass (translucent, depth-write off)
@@ -558,6 +852,7 @@ class GLRenderer(
         GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
         GL.glUniform3f(tUlightMul, game.lightMul, game.lightMul, game.lightMul)
         GL.glUniform1f(tUalpha, 0.76f)
+        GL.glUniform2f(tUuvOffset, 0f, 0f)
         GL.glEnable(GL.GL_BLEND)
         GL.glDepthMask(false)
         for ((_, col) in columnsGl) {

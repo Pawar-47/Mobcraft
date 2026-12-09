@@ -60,6 +60,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private var deathLayer: View? = null
     private var pauseLayer: View? = null
     private var underwaterTint: View? = null
+    private var damageFlash: View? = null
     private var saveNotice: TextView? = null
 
     private var biomeText: TextView? = null
@@ -88,6 +89,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private var savedWorld: SavedWorldData? = null
     private var selectedMode = GameMode.SURVIVAL
     private var muted = false
+    private var lastHealthShown = 20
 
     private val autosave = object : Runnable {
         override fun run() {
@@ -453,6 +455,12 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             visibility = View.GONE
         }
         layer.addView(underwaterTint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        damageFlash = View(this).apply {
+            setBackgroundColor(0x66f43f5e.toInt())
+            visibility = View.GONE
+        }
+        layer.addView(damageFlash, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         buildDeathLayer(layer)
         buildPauseLayer(layer)
@@ -1173,6 +1181,16 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             healthBar?.visibility = if (game.mode == GameMode.SURVIVAL) View.VISIBLE else View.GONE
             hungerBar?.progress = hud.hunger
             hungerBar?.visibility = if (game.mode == GameMode.SURVIVAL) View.VISIBLE else View.GONE
+            // Minecraft-style red damage flash when health drops
+            val lastHp = lastHealthShown
+            if (hud.health < lastHp && game.mode == GameMode.SURVIVAL) {
+                damageFlash?.visibility = View.VISIBLE
+                damageFlash?.animate()?.setDuration(350)?.alpha(0f)?.withEndAction {
+                    damageFlash?.visibility = View.GONE
+                    damageFlash?.alpha = 1f
+                }?.start()
+            }
+            lastHealthShown = hud.health
             if (hud.nearestSettlementDist >= 0) {
                 settlementText?.text = "Settlement ${hud.nearestSettlementDist}m ${hud.nearestSettlementBearing}"
                 settlementText?.visibility = View.VISIBLE

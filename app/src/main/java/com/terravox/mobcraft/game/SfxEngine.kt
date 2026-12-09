@@ -142,6 +142,11 @@ class SfxEngine {
         tone("triangle", 210.0, 115.0, 0.06, 0.1, 0.075)
     }
 
+    /** Short pickup "pop" like Minecraft item collection. */
+    fun playPop() {
+        tone("sine", 640.0 + Math.random() * 120.0, 300.0, 0.05, 0.09, 0.08)
+    }
+
     fun playCraft() {
         val freqs = doubleArrayOf(523.25, 659.25, 783.99)
         for ((idx, freq) in freqs.withIndex()) {
