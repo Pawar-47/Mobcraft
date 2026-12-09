@@ -25,13 +25,13 @@ class ShaderPacksTest {
     @Test
     fun vanillaIsANeutralReference() {
         val vanilla = ShaderPacks.VANILLA
-        assertEquals(1f, vanilla.exposure, 1e-6f)
-        assertEquals(1f, vanilla.contrast, 1e-6f)
-        assertEquals(1f, vanilla.saturation, 1e-6f)
-        assertEquals(0f, vanilla.warmth, 1e-6f)
-        assertEquals(0f, vanilla.skyTintR, 1e-6f)
-        assertEquals(0f, vanilla.skyTintG, 1e-6f)
-        assertEquals(0f, vanilla.skyTintB, 1e-6f)
+        assertEquals(1.0, vanilla.exposure.toDouble(), 1e-6)
+        assertEquals(1.0, vanilla.contrast.toDouble(), 1e-6)
+        assertEquals(1.0, vanilla.saturation.toDouble(), 1e-6)
+        assertEquals(0.0, vanilla.warmth.toDouble(), 1e-6)
+        assertEquals(0.0, vanilla.skyTintR.toDouble(), 1e-6)
+        assertEquals(0.0, vanilla.skyTintG.toDouble(), 1e-6)
+        assertEquals(0.0, vanilla.skyTintB.toDouble(), 1e-6)
     }
 
     @Test
