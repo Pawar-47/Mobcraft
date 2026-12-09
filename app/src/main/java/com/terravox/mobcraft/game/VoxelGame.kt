@@ -652,6 +652,11 @@ class VoxelGame(
 
     private fun drainWorkerResults() {
         val w = freshWorker ?: return
+        if (!w.isAlive()) {
+            // Worker thread died (e.g. a device-specific fault): rebuild it and re-request all chunks
+            rebuildWorkerAndChunks()
+            return
+        }
         var drained = 0
         while (drained < 64) {
             val msg = w.results.poll() ?: break
@@ -660,6 +665,17 @@ class VoxelGame(
             columns[columnKey(msg.cx, msg.cz)] = Pair(msg.voxels, msg.biomes)
             renderBridge?.enqueueMesh(msg)
         }
+    }
+
+    /** Drops all client chunk state and restarts the generation worker with current deltas. */
+    private fun rebuildWorkerAndChunks() {
+        for ((key, _) in columns) {
+            val (cx, cz) = parseKey(key)
+            renderBridge?.removeColumn(cx, cz)
+        }
+        columns.clear()
+        pendingMeshes.clear()
+        reinitWorker(seed, deltaEdits)
     }
 
     // ------------------------------------------------------------------ look
@@ -1504,6 +1520,16 @@ class VoxelGame(
 
     @Volatile
     private var isNightFlag = false
+
+    /** On-device diagnostics: chunk/queue counts and the last worker error, if any. */
+    fun debugStatus(): String {
+        val w = freshWorker
+        val err = w?.lastError
+        val alive = if (w == null || w.isAlive()) "" else " · worker dead"
+        val errText = if (err != null) " · ERR $err" else ""
+        val state = if (pendingMeshes.isNotEmpty()) "generating" else "ready"
+        return "$state ${columns.size} chunks${errText}${alive}"
+    }
 
     fun biomeDef(id: Int): BiomeDef {
         return if (id in BIOME_REGISTRY.indices) BIOME_REGISTRY[id] else BIOME_REGISTRY[BiomeId.PLAINS]

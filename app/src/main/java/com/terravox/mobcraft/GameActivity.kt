@@ -75,6 +75,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private var talkButton: Button? = null
     private var cameraButton: Button? = null
     private var fpsText: TextView? = null
+    private var titleStatus: TextView? = null
 
     private lateinit var seedInput: EditText
     private var modeButtonSurvival: Button? = null
@@ -255,6 +256,18 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         layer.addView(
             hint,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) },
+        )
+
+        val status = TextView(this).apply {
+            text = "starting world…"
+            setTextColor(Color.parseColor("#7dd3fc"))
+            textSize = 9f
+            gravity = Gravity.CENTER
+        }
+        titleStatus = status
+        layer.addView(
+            status,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
         )
 
         titleLayer = layer
@@ -1179,10 +1192,11 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
 
     override fun onHudUpdate(hud: HudSnapshot) {
         ui.post {
+            titleStatus?.text = game.debugStatus()
             if (screen != "playing") return@post
             biomeText?.text = "${hud.biomeName} · ${hud.timeOfDayLabel}"
             coordsText?.text = "XYZ ${hud.x}, ${hud.y}, ${hud.z} · ${hud.fps} FPS · ${hud.loadedChunks} Chunks"
-            fpsText?.text = "Graphics: ${game.graphicsTier.name.lowercase()} · Radius ${game.renderRadius}"
+            fpsText?.text = "Graphics: ${game.graphicsTier.name.lowercase()} · Radius ${game.renderRadius} · ${game.debugStatus()}"
             healthBar?.progress = hud.health
             healthBar?.visibility = if (game.mode == GameMode.SURVIVAL) View.VISIBLE else View.GONE
             hungerBar?.progress = hud.hunger
