@@ -77,6 +77,6 @@ class ShaderPacksTest {
     fun byIndexIsSafe() {
         assertEquals(ShaderPacks.VANILLA.id, ShaderPacks.byIndex(-1).id)
         assertEquals(ShaderPacks.VANILLA.id, ShaderPacks.byIndex(99).id)
-        assertEquals(ShaderPacks.ALL.size, ShaderPacks.ALL.indices.size)
+        assertEquals(ShaderPacks.ALL.last().id, ShaderPacks.byIndex(ShaderPacks.ALL.size - 1).id)
     }
 }
