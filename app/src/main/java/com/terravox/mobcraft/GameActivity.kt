@@ -39,6 +39,7 @@ import com.terravox.mobcraft.game.HudSnapshot
 import com.terravox.mobcraft.game.InventorySlot
 import com.terravox.mobcraft.game.PROFESSION_TRADES
 import com.terravox.mobcraft.game.SavedWorldData
+import com.terravox.mobcraft.game.ShaderPacks
 import com.terravox.mobcraft.game.SfxEngine
 import com.terravox.mobcraft.game.VoxelGame
 import kotlin.math.hypot
@@ -598,22 +599,32 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         )
 
         // ---- Compact graphics settings: shader preset, render distance, device tier
-        val shaderToggle = Button(this).apply {
-            textSize = 11f
-            isAllCaps = false
-            setOnClickListener {
-                val next = !game.enhancedShaders
-                game.postAction { game.setEnhancedShaders(next) }
-                text = "Enhanced shader: ${if (next) "ON" else "OFF"}"
-                setBackgroundColor(if (next) Color.parseColor("#0ea5e9") else Color.parseColor("#1e293b"))
-                setTextColor(if (next) Color.BLACK else Color.parseColor("#94a3b8"))
-            }
-            text = "Enhanced shader: ${if (game.enhancedShaders) "ON" else "OFF"}"
-        }
+        // ---- Shader packs: several built-in presets, switchable at runtime
         card.addView(
-            shaderToggle,
+            TextView(this).apply {
+                text = "SHADER PACK"
+                setTextColor(Color.parseColor("#94a3b8"))
+                textSize = 10f
+            },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) },
         )
+        val packRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val packButtons = HashMap<Int, Button>()
+        for (pack in ShaderPacks.ALL.withIndex()) {
+            val b = Button(this).apply {
+                text = pack.value.label
+                textSize = 9f
+                isAllCaps = false
+                setOnClickListener {
+                    game.postAction { game.setShaderPack(pack.index) }
+                    refreshPackButtons(packButtons, pack.index)
+                }
+            }
+            packButtons[pack.index] = b
+            packRow.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(3) })
+        }
+        card.addView(packRow)
+        refreshPackButtons(packButtons, game.shaderPackIndex)
 
         // Camera view toggle lives here (Pocket Edition keeps it in settings, not on the HUD)
         val viewToggle = Button(this).apply {
@@ -774,6 +785,18 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         }
     }
 
+    private fun refreshPackButtons(buttons: Map<Int, Button>, current: Int) {
+        for ((index, b) in buttons) {
+            if (index == current) {
+                b.setBackgroundColor(Color.parseColor("#0ea5e9"))
+                b.setTextColor(Color.BLACK)
+            } else {
+                b.setBackgroundColor(Color.parseColor("#1e293b"))
+                b.setTextColor(Color.parseColor("#94a3b8"))
+            }
+        }
+    }
+
     private fun buildTouchOverlay() {
         val overlay = TouchOverlay(this)
         touchOverlay = overlay
@@ -906,6 +929,30 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             }
             jumpButton = jump
 
+            // Hold-to-mine button (also available by holding the world, like Bedrock)
+            val mine = Button(context).apply {
+                text = "MINE"
+                textSize = 11f
+                isAllCaps = false
+                setBackgroundColor(Color.parseColor("#7f1d1d"))
+                setTextColor(Color.WHITE)
+                setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            v.setBackgroundColor(Color.parseColor("#b91c1c"))
+                            game.postAction { game.setTouchMine(true) }
+                            true
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            v.setBackgroundColor(Color.parseColor("#7f1d1d"))
+                            game.postAction { game.setTouchMine(false) }
+                            true
+                        }
+                        else -> true
+                    }
+                }
+            }
+
             val cluster = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -918,6 +965,10 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             cluster.addView(
                 flyDown,
                 LinearLayout.LayoutParams(dp(64), dp(48)).apply { topMargin = dp(6) },
+            )
+            cluster.addView(
+                mine,
+                LinearLayout.LayoutParams(dp(64), dp(44)).apply { topMargin = dp(6) },
             )
             cluster.addView(
                 jump,

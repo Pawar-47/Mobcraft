@@ -40,6 +40,10 @@ class GLRenderer(
     private var tUlightMul = 0
     private var tUalpha = 0
     private var tUuvOffset = 0
+    private var tUexposure = 0
+    private var tUcontrast = 0
+    private var tUsaturation = 0
+    private var tUwarmth = 0
     private var tApos = 0
     private var tAuv = 0
     private var tAcol = 0
@@ -51,6 +55,10 @@ class GLRenderer(
     private var sUfogColor = 0
     private var sUfogRange = 0
     private var sUcamPos = 0
+    private var sUexposure = 0
+    private var sUcontrast = 0
+    private var sUsaturation = 0
+    private var sUwarmth = 0
     private var sApos = 0
     private var sAnormal = 0
 
@@ -158,13 +166,28 @@ class GLRenderer(
             uniform vec3 uFogColor;
             uniform vec3 uLightMul;
             uniform float uAlpha;
+            // Shader-pack colour grading (exposure, contrast, saturation, warm/cool balance)
+            uniform float uExposure;
+            uniform float uContrast;
+            uniform float uSaturation;
+            uniform float uWarmth;
             varying vec2 vUv;
             varying vec3 vCol;
             varying float vFog;
+            vec3 grade(vec3 c) {
+                c *= uExposure;
+                float l = dot(c, vec3(0.299, 0.587, 0.114));
+                c = mix(vec3(l), c, uSaturation);
+                c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.5);
+                c.r *= 1.0 + uWarmth * 0.12;
+                c.g *= 1.0 + uWarmth * 0.02;
+                c.b *= 1.0 - uWarmth * 0.12;
+                return c;
+            }
             void main() {
                 vec4 tex = texture2D(uTex, vUv);
                 if (tex.a < 0.02) discard;
-                vec3 c = tex.rgb * vCol * uLightMul;
+                vec3 c = grade(tex.rgb * vCol * uLightMul);
                 gl_FragColor = vec4(mix(c, uFogColor, vFog), tex.a * uAlpha);
             }
         """.trimIndent()
@@ -190,8 +213,22 @@ class GLRenderer(
             uniform vec3 uColor;
             uniform vec3 uLightMul;
             uniform vec3 uFogColor;
+            uniform float uExposure;
+            uniform float uContrast;
+            uniform float uSaturation;
+            uniform float uWarmth;
             varying vec3 vNormal;
             varying float vFog;
+            vec3 grade(vec3 c) {
+                c *= uExposure;
+                float l = dot(c, vec3(0.299, 0.587, 0.114));
+                c = mix(vec3(l), c, uSaturation);
+                c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.5);
+                c.r *= 1.0 + uWarmth * 0.12;
+                c.g *= 1.0 + uWarmth * 0.02;
+                c.b *= 1.0 - uWarmth * 0.12;
+                return c;
+            }
             void main() {
                 vec3 n = normalize(vNormal);
                 float shade = 0.74;
@@ -200,7 +237,7 @@ class GLRenderer(
                 else if (n.x > 0.5) shade = 0.86;
                 else if (n.x < -0.5) shade = 0.80;
                 else if (n.z > 0.5) shade = 0.92;
-                vec3 c = uColor * shade * uLightMul;
+                vec3 c = grade(uColor * shade * uLightMul);
                 gl_FragColor = vec4(mix(c, uFogColor, vFog), 1.0);
             }
         """.trimIndent()
@@ -233,6 +270,10 @@ class GLRenderer(
         tUlightMul = GL.glGetUniformLocation(terrainProgram, "uLightMul")
         tUalpha = GL.glGetUniformLocation(terrainProgram, "uAlpha")
         tUuvOffset = GL.glGetUniformLocation(terrainProgram, "uUvOffset")
+        tUexposure = GL.glGetUniformLocation(terrainProgram, "uExposure")
+        tUcontrast = GL.glGetUniformLocation(terrainProgram, "uContrast")
+        tUsaturation = GL.glGetUniformLocation(terrainProgram, "uSaturation")
+        tUwarmth = GL.glGetUniformLocation(terrainProgram, "uWarmth")
         tApos = GL.glGetAttribLocation(terrainProgram, "aPos")
         tAuv = GL.glGetAttribLocation(terrainProgram, "aUv")
         tAcol = GL.glGetAttribLocation(terrainProgram, "aCol")
@@ -243,6 +284,10 @@ class GLRenderer(
         sUfogColor = GL.glGetUniformLocation(solidProgram, "uFogColor")
         sUfogRange = GL.glGetUniformLocation(solidProgram, "uFogRange")
         sUcamPos = GL.glGetUniformLocation(solidProgram, "uCamPos")
+        sUexposure = GL.glGetUniformLocation(solidProgram, "uExposure")
+        sUcontrast = GL.glGetUniformLocation(solidProgram, "uContrast")
+        sUsaturation = GL.glGetUniformLocation(solidProgram, "uSaturation")
+        sUwarmth = GL.glGetUniformLocation(solidProgram, "uWarmth")
         sApos = GL.glGetAttribLocation(solidProgram, "aPos")
         sAnormal = GL.glGetAttribLocation(solidProgram, "aNormal")
 
@@ -350,7 +395,9 @@ class GLRenderer(
 
     /** Upper bound of cloud cells drawn in one frame (grid side is fixed by CloudField). */
     private val maxCloudQuads = (CloudField.VIEW_CELLS * 2 + 1) * (CloudField.VIEW_CELLS * 2 + 1)
-    private val cloudVerts = FloatArray(maxCloudQuads * 6 * 8)
+
+    /** Each cloud cell is a box: bottom + top + up to 4 side quads, 6 verts each, 8 floats. */
+    private val cloudVerts = FloatArray(maxCloudQuads * 36 * 8)
     private var crackCubeVbo = 0
     private var crackCubeIbo = 0
     private var starVbo = 0
@@ -402,7 +449,7 @@ class GLRenderer(
             cloudQuadIbo = cids[1]
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
             GL.glBufferData(GL.GL_ARRAY_BUFFER, cloudVerts.size * 4, null, GL.GL_DYNAMIC_DRAW)
-            val indexCount = maxCloudQuads * 6
+            val indexCount = maxCloudQuads * 36
             val indices = IntArray(indexCount) { it }
             GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, cloudQuadIbo)
             GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER, indexCount * 4, intBuffer(indices), GL.GL_STATIC_DRAW)
@@ -512,6 +559,24 @@ class GLRenderer(
         ByteBuffer.allocateDirect(arr.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
             put(arr); position(0)
         }
+
+    /** Applies the active shader pack's colour grading to the terrain program. */
+    private fun setTerrainGrading() {
+        val pack = game.shaderPack()
+        GL.glUniform1f(tUexposure, pack.exposure)
+        GL.glUniform1f(tUcontrast, pack.contrast)
+        GL.glUniform1f(tUsaturation, pack.saturation)
+        GL.glUniform1f(tUwarmth, pack.warmth)
+    }
+
+    /** Applies the active shader pack's colour grading to the entity/viewmodel program. */
+    private fun setSolidGrading() {
+        val pack = game.shaderPack()
+        GL.glUniform1f(sUexposure, pack.exposure)
+        GL.glUniform1f(sUcontrast, pack.contrast)
+        GL.glUniform1f(sUsaturation, pack.saturation)
+        GL.glUniform1f(sUwarmth, pack.warmth)
+    }
 
     /** Wraps the first [count] floats of [arr] (used for the per-frame cloud buffer). */
     private fun floatBuffer(arr: FloatArray, count: Int): FloatBuffer =
@@ -674,6 +739,7 @@ class GLRenderer(
         val daylight = MathUtils.clamp(sunY * 1.6 + 0.35, 0.0, 1.0)
         val nightFactor = MathUtils.clamp(-sunY * 2.4, 0.0, 1.0)
         GL.glUseProgram(terrainProgram)
+        setTerrainGrading()
         GL.glActiveTexture(GL.GL_TEXTURE0)
         GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
         GL.glUniform1i(tUtex, 0)
@@ -706,6 +772,7 @@ class GLRenderer(
 
         // Sun & moon billboards
         GL.glUseProgram(terrainProgram)
+        setTerrainGrading()
         run {
             val dist = 170.0
             val sunAlpha = MathUtils.clamp(sunY * 3.0 + 0.4, 0.0, 1.0).toFloat()
@@ -720,48 +787,80 @@ class GLRenderer(
             }
         }
 
-        // Vanilla-style clouds: a flat layer of square blocks, slowly drifting, drawn with
-        // depth writes off so terrain always wins. The previous billboard-puff implementation
-        // (deformed, fast, black squares) is gone. All cells go into ONE dynamic vertex buffer,
-        // so the whole cloud layer costs a single draw call per frame.
+        // Vanilla-style clouds: clustered square cells with real thickness (bottom, top and
+        // sides), slowly drifting. The previous billboard-puff implementation is gone.
         val cloudList = ArrayList<DoubleArray>(maxCloudQuads)
         CloudField.collect(game.camX, game.camZ, game.cloudTime, cloudList)
         if (cloudList.isNotEmpty()) {
             val uv = tileUv(56)
             val u0 = uv[0].toFloat(); val v0 = uv[1].toFloat(); val u1 = uv[2].toFloat(); val v1 = uv[3].toFloat()
             var vi = 0
-            for (c in cloudList) {
-                val x0 = c[0].toFloat(); val z0 = c[1].toFloat()
-                val x1 = c[2].toFloat(); val z1 = c[3].toFloat()
-                val y = CloudField.ALTITUDE.toFloat()
-                val xs = floatArrayOf(x0, x1, x1, x0, x1, x0)
-                val zs = floatArrayOf(z0, z0, z1, z0, z1, z1)
+
+            fun pushQuad(
+                ax: Float, ay: Float, az: Float,
+                bx: Float, by: Float, bz: Float,
+                cx: Float, cy: Float, cz: Float,
+                dx: Float, dy: Float, dz: Float,
+            ) {
+                val xs = floatArrayOf(ax, bx, cx, ax, cx, dx)
+                val ys = floatArrayOf(ay, by, cy, ay, cy, dy)
+                val zs = floatArrayOf(az, bz, cz, az, cz, dz)
                 val us = floatArrayOf(u0, u1, u1, u0, u1, u0)
                 val vs = floatArrayOf(v0, v0, v1, v0, v1, v1)
                 for (k in 0 until 6) {
                     cloudVerts[vi++] = xs[k]
-                    cloudVerts[vi++] = y
+                    cloudVerts[vi++] = ys[k]
                     cloudVerts[vi++] = zs[k]
                     cloudVerts[vi++] = us[k]
                     cloudVerts[vi++] = vs[k]
                     cloudVerts[vi++] = 1f; cloudVerts[vi++] = 1f; cloudVerts[vi++] = 1f
                 }
             }
+
+            val yTop = CloudField.ALTITUDE.toFloat()
+            val yBottom = (CloudField.ALTITUDE - CloudField.THICKNESS).toFloat()
+            val drift = CloudField.driftOffset(game.cloudTime)
+            for (c in cloudList) {
+                val x0 = c[0].toFloat(); val z0 = c[1].toFloat()
+                val x1 = c[2].toFloat(); val z1 = c[3].toFloat()
+                // Bottom and top slabs
+                pushQuad(x0, yBottom, z0, x1, yBottom, z0, x1, yBottom, z1, x0, yBottom, z1)
+                pushQuad(x0, yTop, z0, x0, yTop, z1, x1, yTop, z1, x1, yTop, z0)
+                // Side skirts only where the neighbouring cell has no cloud (undo the drift)
+                val cxCell = Math.round((c[0] - drift) / CloudField.CELL).toInt()
+                val czCell = Math.round(c[1] / CloudField.CELL).toInt()
+                if (!CloudField.hasCloud(cxCell - 1, czCell)) {
+                    pushQuad(x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
+                }
+                if (!CloudField.hasCloud(cxCell + 1, czCell)) {
+                    pushQuad(x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
+                }
+                if (!CloudField.hasCloud(cxCell, czCell - 1)) {
+                    pushQuad(x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
+                }
+                if (!CloudField.hasCloud(cxCell, czCell + 1)) {
+                    pushQuad(x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
+                }
+            }
             GL.glUseProgram(terrainProgram)
+        setTerrainGrading()
+            setTerrainGrading()
             GL.glActiveTexture(GL.GL_TEXTURE0)
             GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
             GL.glUniform1i(tUtex, 0)
             GL.glUniform3f(tUfogColor, game.fogR, game.fogG, game.fogB)
             GL.glUniform2f(tUfogRange, 9000f, 9500f)
             GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
-            val cloudLight = (0.82f + daylight.toFloat() * 0.25f)
-            GL.glUniform3f(tUlightMul, cloudLight, cloudLight, cloudLight)
-            GL.glUniform1f(tUalpha, if (game.enhancedShaders) 0.92f else 0.86f)
+            // Clouds follow the day/night cycle: bright white by day, dim blue-grey at night
+            val pack = game.shaderPack()
+            val cloudLight = pack.cloudBrightness * (0.22f + daylight.toFloat() * 0.86f)
+            GL.glUniform3f(tUlightMul, cloudLight, cloudLight, cloudLight * 1.04f)
+            GL.glUniform1f(tUalpha, 0.92f)
             GL.glUniform2f(tUuvOffset, 0f, 0f)
             GL.glUniformMatrix4fv(tUvp, 1, false, vpMat.m, 0)
             GL.glEnable(GL.GL_BLEND)
             GL.glDepthMask(false)
-            // Flat quads must be visible from both sides
+            // Cloud boxes are seen from both sides
             GL.glDisable(GL.GL_CULL_FACE)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
             GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, vi * 4, floatBuffer(cloudVerts, vi))
@@ -783,6 +882,7 @@ class GLRenderer(
 
         // ---- Opaque terrain pass
         GL.glUseProgram(terrainProgram)
+        setTerrainGrading()
         GL.glActiveTexture(GL.GL_TEXTURE0)
         GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
         GL.glUniform1i(tUtex, 0)
@@ -820,6 +920,7 @@ class GLRenderer(
 
         // ---- Entities pass
         GL.glUseProgram(solidProgram)
+        setSolidGrading()
         GL.glUniformMatrix4fv(sUvp, 1, false, vpMat.m, 0)
         GL.glUniform3f(sUfogColor, game.fogR, game.fogG, game.fogB)
         GL.glUniform2f(sUfogRange, game.fogNear, game.fogFar)
@@ -891,6 +992,7 @@ class GLRenderer(
         if (game.highlightVisible && progress > 0.03) {
             val stage = 1 + Math.min(3, (progress * 4).toInt())
             GL.glUseProgram(terrainProgram)
+        setTerrainGrading()
             GL.glActiveTexture(GL.GL_TEXTURE0)
             GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
             GL.glUniform1i(tUtex, 0)
@@ -922,6 +1024,7 @@ class GLRenderer(
 
         // ---- Water pass (translucent, depth-write off)
         GL.glUseProgram(terrainProgram)
+        setTerrainGrading()
         GL.glActiveTexture(GL.GL_TEXTURE0)
         GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
         GL.glUniform1i(tUtex, 0)
@@ -958,6 +1061,7 @@ class GLRenderer(
         if (vm.visible) {
             GL.glClear(GL.GL_DEPTH_BUFFER_BIT)
             GL.glUseProgram(solidProgram)
+        setSolidGrading()
             GL.glUniformMatrix4fv(sUvp, 1, false, projMat.m, 0)
             GL.glUniform3f(sUfogColor, game.fogR, game.fogG, game.fogB)
             GL.glUniform2f(sUfogRange, 9000f, 9500f)

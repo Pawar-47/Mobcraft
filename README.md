@@ -7,9 +7,12 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 ## Minecraft-style gameplay & feel (original assets)
 - Voxel lighting: vertical sky light with depth falloff (dark caves) + radial lantern light,
   baked into mesher vertex colors; day/night cycle drives global brightness.
-- Sky: sun and moon billboards, rotating star field, and a Vanilla-style flat cloud layer:
-  deterministic grid cells at a fixed altitude, hard-edged white squares drifting slowly
-  (0.9 blocks/s) in one direction, drawn in a single dynamic buffer.
+- Sky: sun and moon billboards, rotating star field, and a Vanilla-style cloud layer:
+  clustered square cells with real thickness that dim at night, drifting slowly (0.9 blocks/s)
+  in one direction, drawn in a single dynamic buffer.
+- Shader packs (switchable at runtime, no restart): Vanilla, Enhanced, Lumen (warm BSL-inspired)
+  and Aurora (cool/vivid). Each grades the whole image (exposure, contrast, saturation, warmth),
+  tints the sky, adjusts water clarity, cloud brightness and night darkness.
 - Progressive block-crack overlay while mining (4 stages), wireframe target highlight.
 - Item drop entities: blocks broken and mobs killed drop spinning/bobbing mini-cubes with
   magnet pickup ("pop" SFX); falling sand & gravel with support checks.
@@ -21,7 +24,7 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
   (front camera looks back at the player); sprint FOV kick; walk bob.
 - Touch controls follow Pocket Edition: visible virtual joystick (bottom-left), drag anywhere
   else to look, TAP the world to act (talk to a settler, attack, place/use) and HOLD it to mine —
-  no separate MINE/PLACE buttons; round JUMP bottom-right (hold = jump, and ▲ = fly up in
+  plus a dedicated hold-to-MINE button; round JUMP bottom-right (hold = jump, and ▲ = fly up in
   creative) with a SNEAK toggle and a dedicated ▼ descend button while flying; INV opens the
   inventory; camera view and graphics live in the pause settings.
 - Survival: health, hunger drain & regen, fall damage, red damage flash, death/respawn,

@@ -25,17 +25,29 @@ object CloudField {
     /** Half-extent, in cells, of the grid emitted around the camera. */
     const val VIEW_CELLS = 10
 
+    /** Cloud slab thickness in blocks (vanilla clouds are full blocks, not paper thin). */
+    const val THICKNESS = 4.0
+
     /** Fraction of grid cells that carry a cloud. */
     const val COVERAGE = 0.40
 
-    /** Deterministic per-cell presence: same world position always yields the same cloud. */
+    /**
+     * Deterministic per-cell presence. Clouds are clustered into blobs (a coarse 2x2 region has
+     * to be cloudy too), which is what makes the layer read as Minecraft's cloud shapes instead
+     * of evenly scattered squares.
+     */
     fun hasCloud(cellX: Int, cellZ: Int): Boolean {
-        var h = (cellX * 73856093) xor (cellZ * 19349663) xor 0x5F3759DF
+        // Coarse region: only some 2x2-cell regions contain clouds at all
+        if (hash01(Math.floorDiv(cellX, 2), Math.floorDiv(cellZ, 2), 0x5F3759DF) > 0.55) return false
+        return hash01(cellX, cellZ, 0x27D4EB2F) < 0.80
+    }
+
+    private fun hash01(a: Int, b: Int, salt: Int): Double {
+        var h = (a * 73856093) xor (b * 19349663) xor salt
         h = h xor (h ushr 13)
         h *= 1274126177
         h = h xor (h ushr 16)
-        val u = (h.toLong() and 0xFFFFFFFFL).toDouble() / 4294967295.0
-        return u < COVERAGE
+        return (h.toLong() and 0xFFFFFFFFL).toDouble() / 4294967295.0
     }
 
     /** Continuous eastward drift offset in blocks for [timeSeconds] of elapsed time. */

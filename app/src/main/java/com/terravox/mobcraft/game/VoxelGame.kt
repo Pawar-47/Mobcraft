@@ -415,19 +415,24 @@ class VoxelGame(
     }
 
     /**
-     * Enhanced visual preset (toggleable at runtime, no restart): extra ambient warmth, a
-     * brighter sky gradient and more translucent, saturated water. Vanilla preset = 0.
+     * Active built-in shader pack (0 = Vanilla). Packs grade the final image, tint the sky and
+     * change water clarity, cloud brightness and night darkness — switchable at runtime.
      */
     @Volatile
-    var enhancedShaders = false
+    var shaderPackIndex = 0
         private set
 
-    fun setEnhancedShaders(on: Boolean) {
-        enhancedShaders = on
+    fun shaderPack(): ShaderPack = ShaderPacks.byIndex(shaderPackIndex)
+
+    fun setShaderPack(index: Int) {
+        shaderPackIndex = if (index in ShaderPacks.ALL.indices) index else 0
     }
 
-    /** Water opacity for the current preset. */
-    fun waterAlpha(): Float = if (enhancedShaders) 0.68f else 0.76f
+    /** True for any pack other than Vanilla (kept for callers that only need on/off). */
+    val enhancedShaders: Boolean get() = shaderPackIndex != 0
+
+    /** Water opacity for the active pack. */
+    fun waterAlpha(): Float = shaderPack().waterAlpha
 
     /** Elapsed game time driving the (slow) cloud drift. */
     var cloudTime = 0.0
@@ -1437,17 +1442,13 @@ class VoxelGame(
             fogFar = radiusBlocks * 1.0f
         }
 
-        // Global light multiplier (warm sun + cool ambient approximation)
-        lightMul = (0.30 + daylight * 0.85).toFloat()
-        if (enhancedShaders) {
-            // Enhanced preset: brighter ambient, warmer daytime sky and deeper blue night
-            lightMul = (lightMul * 1.12f).coerceAtMost(1.35f)
-            if (daylight > 0.05) {
-                skyR = (skyR + 0.03f).coerceAtMost(1f)
-                skyG = (skyG + 0.02f).coerceAtMost(1f)
-                fogR = skyR; fogG = skyG; fogB = skyB
-            }
-        }
+        // Shader pack: ambient level, sky tint and (via the renderer) colour grading
+        val pack = shaderPack()
+        lightMul = (pack.nightLightMul + daylight.toFloat() * (1.05f - pack.nightLightMul)).coerceIn(0.05f, 1.4f)
+        skyR = (skyR + pack.skyTintR).coerceIn(0f, 1f)
+        skyG = (skyG + pack.skyTintG).coerceIn(0f, 1f)
+        skyB = (skyB + pack.skyTintB).coerceIn(0f, 1f)
+        fogR = skyR; fogG = skyG; fogB = skyB
 
         return sunY < -0.05
     }

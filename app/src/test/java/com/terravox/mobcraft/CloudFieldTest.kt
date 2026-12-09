@@ -67,4 +67,28 @@ class CloudFieldTest {
         // World height is 112; clouds must clear it so they never intersect terrain.
         assertTrue("cloud altitude must be above the world top", CloudField.ALTITUDE >= 96.0)
     }
+
+    @Test
+    fun cloudsHaveRealThickness() {
+        assertTrue("clouds must be full slabs, not paper thin", CloudField.THICKNESS >= 2.0)
+        assertTrue("clouds must be flatter than a cell is wide", CloudField.THICKNESS < CloudField.CELL)
+    }
+
+    @Test
+    fun cloudsFormConnectedBlobs() {
+        var clouds = 0
+        var joined = 0
+        for (z in -20..20) {
+            for (x in -20..20) {
+                if (!CloudField.hasCloud(x, z)) continue
+                clouds++
+                if (CloudField.hasCloud(x + 1, z)) joined++
+            }
+        }
+        assertTrue("the field must contain clouds", clouds > 50)
+        assertTrue(
+            "clouds must cluster into blobs like vanilla, not isolated squares",
+            joined.toDouble() / clouds > 0.35,
+        )
+    }
 }
