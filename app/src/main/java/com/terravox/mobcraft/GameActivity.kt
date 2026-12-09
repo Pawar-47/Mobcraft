@@ -108,7 +108,9 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         game = VoxelGame(filesDir, this, sfx)
         glView = GLSurfaceView(this)
         glView.setEGLContextClientVersion(3)
-        glView.setEGLConfigChooser(8, 8, 8, 8, 24, 0)
+        // Opaque RGB888 + 24-bit depth: an alpha surface composites oddly on some GPUs
+        glView.setEGLConfigChooser(8, 8, 8, 0, 24, 0)
+        glView.setPreserveEGLContextOnPause(true)
         renderer = GLRenderer(game, glView)
         glView.setRenderer(renderer)
         glView.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY

@@ -185,6 +185,9 @@ class VoxelGame(
     private val pendingMeshes = HashSet<String>()
     private val deltaEdits = LinkedHashMap<String, MutableList<VoxelEdit>>()
 
+    // Chunk worker must be declared before init {} (initializers run in declaration order)
+    private var freshWorker: ChunkWorker? = null
+
     // Entities
     val wildlife = WildlifeManager()
     val settlers = SettlerManager()
@@ -298,8 +301,6 @@ class VoxelGame(
         callbacks.onInventoryChange(inventory.copyOf(), selectedHotbar)
         streamChunksAround(playerX, playerZ)
     }
-
-    private var freshWorker: ChunkWorker? = null
 
     private fun reinitWorker(seed: String, deltas: Map<String, List<VoxelEdit>>) {
         freshWorker?.shutdown()
@@ -1520,6 +1521,12 @@ class VoxelGame(
 
     @Volatile
     private var isNightFlag = false
+
+    /** GL context was recreated: forget client chunk mirrors so streaming re-requests them. */
+    fun onGlContextLost() {
+        columns.clear()
+        pendingMeshes.clear()
+    }
 
     /** On-device diagnostics: chunk/queue counts and the last worker error, if any. */
     fun debugStatus(): String {

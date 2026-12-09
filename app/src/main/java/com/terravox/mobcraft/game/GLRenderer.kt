@@ -252,6 +252,12 @@ class GLRenderer(
         createStaticGeometry()
         createAtlasTexture()
 
+        // A (re)created GL context has none of the old buffers: drop the cache and make the
+        // game re-request every chunk it still believes it has.
+        columnsGl.clear()
+        uploadQueue.clear()
+        game.onGlContextLost()
+
         GL.glEnable(GL.GL_DEPTH_TEST)
         GL.glEnable(GL.GL_CULL_FACE)
         GL.glCullFace(GL.GL_BACK)
