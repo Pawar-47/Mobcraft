@@ -32,6 +32,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Same key as release: otherwise installing one over the other fails
+            if (stableKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
         release {
             isMinifyEnabled = false
             // An unsigned release APK cannot be installed ("App not installed"): sign it too.

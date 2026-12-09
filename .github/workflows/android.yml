@@ -92,6 +92,16 @@ jobs:
             echo "== $f"
             "$BT/apksigner" verify --print-certs "$f"
           done
+          # Both APKs must share one signing key, or one cannot be installed over the other
+          if [ -f out/mobcraft-debug.apk ] && [ -f out/mobcraft-release.apk ]; then
+            d1=$("$BT/apksigner" verify --print-certs out/mobcraft-debug.apk | grep 'SHA-256 digest' | awk '{print $NF}')
+            d2=$("$BT/apksigner" verify --print-certs out/mobcraft-release.apk | grep 'SHA-256 digest' | awk '{print $NF}')
+            if [ "$d1" != "$d2" ]; then
+              echo "Debug and release APKs are signed with different keys: $d1 vs $d2"
+              exit 1
+            fi
+            echo "Both APKs share signing key $d1"
+          fi
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
