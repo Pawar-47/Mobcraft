@@ -1007,6 +1007,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             }
             grid.addView(rowLayout)
         }
+        refreshSlots()
         leftCol.addView(grid)
         columns.addView(
             leftCol,
