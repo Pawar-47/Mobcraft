@@ -442,15 +442,15 @@ class WorldGenerator(seed: String) {
                         baseX,
                         baseZ,
                         CHUNK_SIZE,
-                        setAt,
+                        { lx, wy, lz, id -> setAt(lx, wy, lz, id) },
                     ) { wx, wz -> sampleColumn(wx, wz).surfaceY }
                 }
             }
         }
 
         // 5. Standalone Ancient Ruins (non-settlement chunks)
-        val ruinRx = floorDiv(cx, 6)
-        val ruinRz = floorDiv(cz, 6)
+        val ruinRx = floorDiv(cx.toDouble(), 6.0).toInt()
+        val ruinRz = floorDiv(cz.toDouble(), 6.0).toInt()
         val structRng = SeededRandom(mixHash(numericSeed, 901, ruinRx, ruinRz))
         val targetCx = ruinRx * 6 + structRng.int(1, 4)
         val targetCz = ruinRz * 6 + structRng.int(1, 4)

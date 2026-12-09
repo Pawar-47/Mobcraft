@@ -329,8 +329,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             status,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.TOP or Gravity.START
-                marginStart = dp(10)
-                marginTop = dp(10)
+                setMargins(dp(10), dp(10), 0, 0)
             },
         )
 
@@ -374,8 +373,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             controls,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.TOP or Gravity.END
-                marginEnd = dp(10)
-                marginTop = dp(10)
+                setMargins(0, dp(10), dp(10), 0)
             },
         )
 
@@ -473,7 +471,6 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private fun buildDeathLayer(parent: ViewGroup) {
         val layer = FrameLayout(this).apply {
             setBackgroundColor(0xB99f1239.toInt())
-            gravity = Gravity.CENTER
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -510,7 +507,10 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             },
             LinearLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) },
         )
-        layer.addView(card)
+        layer.addView(
+            card,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+        )
         layer.visibility = View.GONE
         deathLayer = layer
         parent.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -519,7 +519,6 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private fun buildPauseLayer(parent: ViewGroup) {
         val layer = FrameLayout(this).apply {
             setBackgroundColor(0xCC020617.toInt())
-            gravity = Gravity.CENTER
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -644,7 +643,10 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) },
         )
 
-        layer.addView(card)
+        layer.addView(
+            card,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+        )
         layer.visibility = View.GONE
         pauseLayer = layer
         parent.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -946,7 +948,6 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         craftLayer?.let { root.removeView(it) }
         val layer = FrameLayout(this).apply {
             setBackgroundColor(0xBF020617.toInt())
-            gravity = Gravity.CENTER
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1090,7 +1091,10 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         columns.addView(rightCol)
         card.addView(columns)
 
-        layer.addView(card)
+        layer.addView(
+            card,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+        )
         craftLayer = layer
         root.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
@@ -1099,7 +1103,6 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         tradeLayer?.let { root.removeView(it) }
         val layer = FrameLayout(this).apply {
             setBackgroundColor(0xBF020617.toInt())
-            gravity = Gravity.CENTER
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1164,7 +1167,10 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             card.addView(b, LinearLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(2) })
         }
 
-        layer.addView(card)
+        layer.addView(
+            card,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+        )
         tradeLayer = layer
         root.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }

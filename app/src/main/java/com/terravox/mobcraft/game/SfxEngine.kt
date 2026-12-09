@@ -4,6 +4,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * Procedural synthesizer for footsteps, mining, placement, and crafting feedback —

@@ -1,0 +1,718 @@
+﻿2026-12-09T13:43:22.5458692Z Current runner version: '2.338.2'
+2026-12-09T13:43:22.5481017Z ##[group]Runner Image Provisioner
+2026-12-09T13:43:22.5481777Z Hosted Compute Agent
+2026-12-09T13:43:22.5482285Z Version: 20261111.635
+2026-12-09T13:43:22.5482868Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-09T13:43:22.5483531Z Build Date: 2026-11-11T01:49:01Z
+2026-12-09T13:43:22.5484101Z Worker ID: {21e18784-5e9b-4ef7-9d78-8a0c25e7c01e}
+2026-12-09T13:43:22.5484702Z Region: westus3
+2026-12-09T13:43:22.5485206Z Cloud: Azure
+2026-12-09T13:43:22.5485648Z ##[endgroup]
+2026-12-09T13:43:22.5486752Z ##[group]Operating System
+2026-12-09T13:43:22.5487578Z Ubuntu
+2026-12-09T13:43:22.5488051Z 26.04.1
+2026-12-09T13:43:22.5488570Z LTS
+2026-12-09T13:43:22.5489066Z ##[endgroup]
+2026-12-09T13:43:22.5489903Z ##[group]Runner Image
+2026-12-09T13:43:22.5490402Z Image: ubuntu-26.04
+2026-12-09T13:43:22.5490855Z Version: 20261129.15.1
+2026-12-09T13:43:22.5491985Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-09T13:43:22.5493255Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-09T13:43:22.5494031Z ##[endgroup]
+2026-12-09T13:43:22.5495014Z ##[group]GITHUB_TOKEN Permissions
+2026-12-09T13:43:22.5496716Z Contents: read
+2026-12-09T13:43:22.5497411Z Metadata: read
+2026-12-09T13:43:22.5497978Z Packages: read
+2026-12-09T13:43:22.5498447Z ##[endgroup]
+2026-12-09T13:43:22.5500308Z Secret source: Actions
+2026-12-09T13:43:22.5501131Z Cache mode: write
+2026-12-09T13:43:22.5501734Z Prepare workflow directory
+2026-12-09T13:43:22.5772014Z Prepare all required actions
+2026-12-09T13:43:22.5830172Z Getting action download info
+2026-12-09T13:43:22.9970552Z Download action repository 'actions/checkout@v5' (SHA:fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09)
+2026-12-09T13:43:23.0771386Z Download action repository 'actions/setup-java@v5' (SHA:b6effb05e454b25005698d916606bdc6ffcbf961)
+2026-12-09T13:43:23.8078729Z Download action repository 'gradle/actions@v4' (SHA:ed408507eac070d1f99cc633dbcf757c94c7933a)
+2026-12-09T13:43:25.1266647Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-09T13:43:25.3508728Z Complete job name: build
+2026-12-09T13:43:25.4208346Z ##[group]Run actions/checkout@v5
+2026-12-09T13:43:25.4208933Z with:
+2026-12-09T13:43:25.4209171Z   repository: Pawar-47/Mobcraft
+2026-12-09T13:43:25.4211392Z   token: ***
+2026-12-09T13:43:25.4211620Z   ssh-strict: true
+2026-12-09T13:43:25.4211848Z   ssh-user: git
+2026-12-09T13:43:25.4212131Z   persist-credentials: true
+2026-12-09T13:43:25.4212380Z   clean: true
+2026-12-09T13:43:25.4212608Z   sparse-checkout-cone-mode: true
+2026-12-09T13:43:25.4212875Z   fetch-depth: 1
+2026-12-09T13:43:25.4213101Z   fetch-tags: false
+2026-12-09T13:43:25.4213328Z   show-progress: true
+2026-12-09T13:43:25.4213546Z   lfs: false
+2026-12-09T13:43:25.4213748Z   submodules: false
+2026-12-09T13:43:25.4213970Z   set-safe-directory: true
+2026-12-09T13:43:25.4214223Z   allow-unsafe-pr-checkout: false
+2026-12-09T13:43:25.4214659Z ##[endgroup]
+2026-12-09T13:43:26.2515266Z Syncing repository: Pawar-47/Mobcraft
+2026-12-09T13:43:26.2517090Z ##[group]Getting Git version info
+2026-12-09T13:43:26.2517798Z Working directory is '/home/runner/work/Mobcraft/Mobcraft'
+2026-12-09T13:43:26.2518475Z [command]/usr/bin/git version
+2026-12-09T13:43:26.2518792Z git version 2.56.1
+2026-12-09T13:43:26.2519829Z ##[endgroup]
+2026-12-09T13:43:26.2523742Z Temporarily overriding HOME='/home/runner/work/_temp/143187d8-0213-4c79-b3b1-9f3fb546ebb0' before making global git config changes
+2026-12-09T13:43:26.2524730Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-09T13:43:26.2525551Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Mobcraft/Mobcraft
+2026-12-09T13:43:26.3218206Z Deleting the contents of '/home/runner/work/Mobcraft/Mobcraft'
+2026-12-09T13:43:26.3219360Z ##[group]Initializing the repository
+2026-12-09T13:43:26.3228248Z [command]/usr/bin/git init /home/runner/work/Mobcraft/Mobcraft
+2026-12-09T13:43:26.3326398Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-09T13:43:26.3327327Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-09T13:43:26.3327962Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-09T13:43:26.3328448Z hint: call:
+2026-12-09T13:43:26.3328683Z hint:
+2026-12-09T13:43:26.3329043Z hint: 	git config --global init.defaultBranch <name>
+2026-12-09T13:43:26.3329453Z hint:
+2026-12-09T13:43:26.3329827Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-09T13:43:26.3330444Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-09T13:43:26.3330906Z hint:
+2026-12-09T13:43:26.3331154Z hint: 	git branch -m <name>
+2026-12-09T13:43:26.3331438Z hint:
+2026-12-09T13:43:26.3331851Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-09T13:43:26.3340539Z Initialized empty Git repository in /home/runner/work/Mobcraft/Mobcraft/.git/
+2026-12-09T13:43:26.3351938Z [command]/usr/bin/git remote add origin https://github.com/Pawar-47/Mobcraft
+2026-12-09T13:43:26.3400040Z ##[endgroup]
+2026-12-09T13:43:26.3400419Z ##[group]Disabling automatic garbage collection
+2026-12-09T13:43:26.3403216Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-09T13:43:26.3433452Z ##[endgroup]
+2026-12-09T13:43:26.3433924Z ##[group]Setting up auth
+2026-12-09T13:43:26.3439976Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T13:43:26.3468367Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T13:43:26.3827506Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T13:43:26.3857721Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T13:43:26.4111456Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T13:43:26.4142179Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T13:43:26.4384105Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-09T13:43:26.4421687Z ##[endgroup]
+2026-12-09T13:43:26.4422274Z ##[group]Fetching the repository
+2026-12-09T13:43:26.4429511Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +db2707f1f801b458294283ac0c162a3429dd7da9:refs/remotes/origin/main
+2026-12-09T13:43:27.1446769Z From https://github.com/Pawar-47/Mobcraft
+2026-12-09T13:43:27.1447788Z  * [new ref]         db2707f1f801b458294283ac0c162a3429dd7da9 -> origin/main
+2026-12-09T13:43:27.1451472Z ##[endgroup]
+2026-12-09T13:43:27.1452005Z ##[group]Determining the checkout info
+2026-12-09T13:43:27.1454489Z ##[endgroup]
+2026-12-09T13:43:27.1460440Z [command]/usr/bin/git sparse-checkout disable
+2026-12-09T13:43:27.1515515Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-09T13:43:27.1544226Z ##[group]Checking out the ref
+2026-12-09T13:43:27.1558829Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-09T13:43:27.1741856Z Switched to a new branch 'main'
+2026-12-09T13:43:27.1745148Z branch 'main' set up to track 'origin/main'.
+2026-12-09T13:43:27.1751157Z ##[endgroup]
+2026-12-09T13:43:27.1795210Z [command]/usr/bin/git log -1 --format=%H
+2026-12-09T13:43:27.1819109Z db2707f1f801b458294283ac0c162a3429dd7da9
+2026-12-09T13:43:27.2082476Z ##[group]Run actions/setup-java@v5
+2026-12-09T13:43:27.2082768Z with:
+2026-12-09T13:43:27.2082952Z   distribution: temurin
+2026-12-09T13:43:27.2083291Z   java-version: 17
+2026-12-09T13:43:27.2083480Z   java-package: jdk
+2026-12-09T13:43:27.2083671Z   check-latest: false
+2026-12-09T13:43:27.2083852Z   set-default: true
+2026-12-09T13:43:27.2084038Z   verify-signature: false
+2026-12-09T13:43:27.2084244Z   server-id: github
+2026-12-09T13:43:27.2084433Z   server-username: GITHUB_ACTOR
+2026-12-09T13:43:27.2084647Z   server-password: GITHUB_TOKEN
+2026-12-09T13:43:27.2084862Z   overwrite-settings: true
+2026-12-09T13:43:27.2085065Z   job-status: success
+2026-12-09T13:43:27.2087334Z   token: ***
+2026-12-09T13:43:27.2087568Z   show-download-progress: false
+2026-12-09T13:43:27.2087810Z ##[endgroup]
+2026-12-09T13:43:27.3439400Z ##[group]Installed distributions
+2026-12-09T13:43:27.3816038Z Resolved Java 17.0.21+2 from tool-cache
+2026-12-09T13:43:27.3816512Z Setting Java 17.0.21+2 as the default
+2026-12-09T13:43:27.3826340Z Creating toolchains.xml for JDK version 17 from temurin
+2026-12-09T13:43:27.3884378Z Writing to /home/runner/.m2/toolchains.xml
+2026-12-09T13:43:27.3884779Z 
+2026-12-09T13:43:27.3884919Z Java configuration:
+2026-12-09T13:43:27.3885219Z   Distribution: temurin
+2026-12-09T13:43:27.3885524Z   Version: 17.0.21+2
+2026-12-09T13:43:27.3885942Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-09T13:43:27.3886326Z 
+2026-12-09T13:43:27.3886826Z ##[endgroup]
+2026-12-09T13:43:27.3948231Z Creating settings.xml with server-id: github
+2026-12-09T13:43:27.3948682Z Writing to /home/runner/.m2/settings.xml
+2026-12-09T13:43:27.3949327Z Configured MAVEN_ARGS to include -ntp to suppress Maven transfer progress logs. Set 'show-download-progress: true' to keep the download progress output.
+2026-12-09T13:43:27.4247616Z ##[group]Run gradle/actions/setup-gradle@v4
+2026-12-09T13:43:27.4247929Z with:
+2026-12-09T13:43:27.4248213Z   gradle-version: 8.13
+2026-12-09T13:43:27.4248493Z   cache-disabled: false
+2026-12-09T13:43:27.4248773Z   cache-read-only: false
+2026-12-09T13:43:27.4249060Z   cache-write-only: false
+2026-12-09T13:43:27.4249369Z   cache-overwrite-existing: false
+2026-12-09T13:43:27.4249738Z   cache-cleanup: on-success
+2026-12-09T13:43:27.4250113Z   gradle-home-cache-includes: caches
+notifications
+
+2026-12-09T13:43:27.4250579Z   add-job-summary: always
+2026-12-09T13:43:27.4250908Z   add-job-summary-as-pr-comment: never
+2026-12-09T13:43:27.4251257Z   dependency-graph: disabled
+2026-12-09T13:43:27.4251636Z   dependency-graph-report-dir: dependency-graph-reports
+2026-12-09T13:43:27.4252099Z   dependency-graph-continue-on-failure: true
+2026-12-09T13:43:27.4252487Z   build-scan-publish: false
+2026-12-09T13:43:27.4252806Z   validate-wrappers: true
+2026-12-09T13:43:27.4253189Z   allow-snapshot-wrappers: false
+2026-12-09T13:43:27.4253541Z   gradle-home-cache-strict-match: false
+2026-12-09T13:43:27.4253906Z   workflow-job-context: null
+2026-12-09T13:43:27.4256633Z   github-token: ***
+2026-12-09T13:43:27.4256872Z env:
+2026-12-09T13:43:27.4257273Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-09T13:43:27.4257689Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-09T13:43:27.4258028Z   MAVEN_ARGS: -ntp
+2026-12-09T13:43:27.4258209Z ##[endgroup]
+2026-12-09T13:43:28.9348763Z Merged default JDK locations into /home/runner/.m2/toolchains.xml
+2026-12-09T13:43:28.9350766Z Preparing cache for cleanup.
+2026-12-09T13:43:28.9353385Z ##[group]Restore Gradle state from cache
+2026-12-09T13:43:29.2962025Z Cache hit for restore-key: gradle-home-v1|Linux-X64|build[5df42585ae8f8da228c604b8b4e8707c]-6d00bce874144bb9e3b6439ffedce143672728e0
+2026-12-09T13:43:29.9743388Z Received 45708 of 45708 (100.0%), 0.2 MBs/sec
+2026-12-09T13:43:29.9744461Z Cache Size: ~0 MB (45708 B)
+2026-12-09T13:43:29.9771396Z [command]/usr/bin/tar -xf /home/runner/work/_temp/d05ea113-37f8-40fd-a73f-293c396a5255/cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --use-compress-program unzstd
+2026-12-09T13:43:29.9926297Z Cache restored successfully
+2026-12-09T13:43:29.9930303Z Restored cache entry with key gradle-home-v1|Linux-X64|build[5df42585ae8f8da228c604b8b4e8707c]-db2707f1f801b458294283ac0c162a3429dd7da9 to /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 1056ms
+2026-12-09T13:43:30.1939571Z Cache hit for: gradle-dependencies-v1-eca03787c97d72f309cfa6e7075093df
+2026-12-09T13:43:30.1970414Z Cache hit for: gradle-kotlin-dsl-v1-1899cc09b77e3ea2897e0aea7ed1bf2d
+2026-12-09T13:43:30.1972886Z Cache hit for: gradle-generated-gradle-jars-v1-697f81ec8d80712ce7da03f513960371
+2026-12-09T13:43:30.2039650Z Cache hit for: gradle-instrumented-jars-v1-a0013cd4e50f2361684b05fa2d40ccab
+2026-12-09T13:43:30.2113887Z Cache hit for: gradle-groovy-dsl-v1-1276d866ca41ad179be34d30b0be949a
+2026-12-09T13:43:30.5955126Z Received 111771 of 111771 (100.0%), 0.6 MBs/sec
+2026-12-09T13:43:30.5955607Z Cache Size: ~0 MB (111771 B)
+2026-12-09T13:43:30.5976277Z [command]/usr/bin/tar -xf /home/runner/work/_temp/86eb80c6-076f-464b-8699-bd2e8dcb9423/cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --use-compress-program unzstd
+2026-12-09T13:43:30.6091650Z Cache restored successfully
+2026-12-09T13:43:30.6093182Z Restored cache entry with key gradle-groovy-dsl-v1-1276d866ca41ad179be34d30b0be949a to /home/runner/.gradle/caches/*/groovy-dsl/*/ in 615ms
+2026-12-09T13:43:30.6407317Z Received 24866 of 24866 (100.0%), 0.1 MBs/sec
+2026-12-09T13:43:30.6432911Z Cache Size: ~0 MB (24866 B)
+2026-12-09T13:43:30.6434032Z [command]/usr/bin/tar -xf /home/runner/work/_temp/0cd352ee-8d47-46d1-a485-ee078fd17a30/cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --use-compress-program unzstd
+2026-12-09T13:43:30.6511868Z Cache restored successfully
+2026-12-09T13:43:30.6513558Z Restored cache entry with key gradle-dependencies-v1-eca03787c97d72f309cfa6e7075093df to /home/runner/.gradle/caches/modules-*/files-*/*/*/*/* in 658ms
+2026-12-09T13:43:30.6543179Z Received 11679 of 11679 (100.0%), 0.0 MBs/sec
+2026-12-09T13:43:30.6543628Z Cache Size: ~0 MB (11679 B)
+2026-12-09T13:43:30.6555885Z [command]/usr/bin/tar -xf /home/runner/work/_temp/98e1c498-e616-42ca-a958-73784915ed28/cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --use-compress-program unzstd
+2026-12-09T13:43:30.6626576Z Cache restored successfully
+2026-12-09T13:43:30.6629134Z Restored cache entry with key gradle-kotlin-dsl-v1-1899cc09b77e3ea2897e0aea7ed1bf2d to /home/runner/.gradle/caches/*/kotlin-dsl/accessors/*/,/home/runner/.gradle/caches/*/kotlin-dsl/scripts/*/ in 668ms
+2026-12-09T13:43:30.7470813Z Received 71725 of 71725 (100.0%), 0.2 MBs/sec
+2026-12-09T13:43:30.7471301Z Cache Size: ~0 MB (71725 B)
+2026-12-09T13:43:30.7485188Z [command]/usr/bin/tar -xf /home/runner/work/_temp/23b1752c-ddd5-4605-bb81-bd49bf379928/cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --use-compress-program unzstd
+2026-12-09T13:43:30.7566528Z Cache restored successfully
+2026-12-09T13:43:30.7568062Z Restored cache entry with key gradle-instrumented-jars-v1-a0013cd4e50f2361684b05fa2d40ccab to /home/runner/.gradle/caches/jars-*/*/ in 763ms
+2026-12-09T13:43:31.3901607Z Received 40868782 of 40868782 (100.0%), 39.9 MBs/sec
+2026-12-09T13:43:31.4048258Z Cache Size: ~39 MB (40868782 B)
+2026-12-09T13:43:31.4117262Z [command]/usr/bin/tar -xf /home/runner/work/_temp/0fcbd30c-0f57-443c-b0a2-c323391baeee/cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --use-compress-program unzstd
+2026-12-09T13:43:31.6219996Z Cache restored successfully
+2026-12-09T13:43:31.6248905Z Restored cache entry with key gradle-generated-gradle-jars-v1-697f81ec8d80712ce7da03f513960371 to /home/runner/.gradle/caches/8.13/generated-gradle-jars/gradle-api-8.13.jar in 1630ms
+2026-12-09T13:43:31.6295148Z ##[endgroup]
+2026-12-09T13:43:31.6375473Z ##[group]All Gradle Wrapper jars are valid
+2026-12-09T13:43:31.6376524Z ✓ Found known Gradle Wrapper JAR files:
+2026-12-09T13:43:31.6377384Z   81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f gradle/wrapper/gradle-wrapper.jar
+2026-12-09T13:43:31.6378277Z ##[endgroup]
+2026-12-09T13:43:31.7233895Z ##[group]Provision Gradle 8.13
+2026-12-09T13:43:40.5132967Z Cache hit for: gradle-8.13
+2026-12-09T13:43:41.5748882Z Received 46137344 of 136904052 (33.7%), 44.0 MBs/sec
+2026-12-09T13:43:42.2225264Z Received 136904052 of 136904052 (100.0%), 79.1 MBs/sec
+2026-12-09T13:43:42.2226497Z Cache Size: ~131 MB (136904052 B)
+2026-12-09T13:43:42.2245546Z [command]/usr/bin/tar -xf /home/runner/work/_temp/7132e3d3-87d6-430a-aace-71218423611a/cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --use-compress-program unzstd
+2026-12-09T13:43:42.3773037Z Cache restored successfully
+2026-12-09T13:43:42.3830067Z Restored Gradle distribution gradle-8.13 from cache to /home/runner/work/_temp/.gradle-actions/gradle-installations/downloads/gradle-8.13-bin.zip
+2026-12-09T13:43:42.3843826Z [command]/usr/bin/unzip -o -q /home/runner/work/_temp/.gradle-actions/gradle-installations/downloads/gradle-8.13-bin.zip
+2026-12-09T13:43:43.2345223Z Extracted Gradle 8.13 to /home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.13
+2026-12-09T13:43:43.2346434Z Provisioned Gradle executable /home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.13/bin/gradle
+2026-12-09T13:43:43.2347730Z ##[endgroup]
+2026-12-09T13:43:43.3015907Z ##[group]Run gradle testDebugUnitTest --stacktrace
+2026-12-09T13:43:43.3016350Z [36;1mgradle testDebugUnitTest --stacktrace[0m
+2026-12-09T13:43:43.3050442Z shell: /usr/bin/bash -e {0}
+2026-12-09T13:43:43.3050711Z env:
+2026-12-09T13:43:43.3051026Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-09T13:43:43.3051483Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-09T13:43:43.3051833Z   MAVEN_ARGS: -ntp
+2026-12-09T13:43:43.3052086Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-09T13:43:43.3052386Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-09T13:43:43.3052680Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-09T13:43:43.3052977Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-09T13:43:43.3053390Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-09T13:43:43.3053847Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-09T13:43:43.3054198Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-09T13:43:43.3054468Z ##[endgroup]
+2026-12-09T13:43:44.5239753Z Starting a Gradle Daemon (subsequent builds will be faster)
+2026-12-09T13:44:21.0257925Z 
+2026-12-09T13:44:21.0267795Z > Configure project :app
+2026-12-09T13:44:21.0268848Z w: file:///home/runner/work/Mobcraft/Mobcraft/app/build.gradle.kts:30:9: 'jvmTarget: String' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+2026-12-09T13:44:22.9227683Z 
+2026-12-09T13:44:22.9228859Z > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+2026-12-09T13:44:22.9229569Z > Task :app:preBuild UP-TO-DATE
+2026-12-09T13:44:22.9230166Z > Task :app:preDebugBuild UP-TO-DATE
+2026-12-09T13:44:23.2228162Z > Task :app:checkDebugAarMetadata
+2026-12-09T13:44:23.2228842Z > Task :app:processDebugNavigationResources
+2026-12-09T13:44:23.5227923Z > Task :app:generateDebugResValues
+2026-12-09T13:44:23.5229196Z > Task :app:compileDebugNavigationResources
+2026-12-09T13:44:23.5229852Z > Task :app:mapDebugSourceSetPaths
+2026-12-09T13:44:23.6227868Z > Task :app:generateDebugResources
+2026-12-09T13:44:23.6228735Z > Task :app:mergeDebugResources
+2026-12-09T13:44:23.6229407Z > Task :app:packageDebugResources
+2026-12-09T13:44:24.5227703Z > Task :app:createDebugCompatibleScreenManifests
+2026-12-09T13:44:24.5228430Z > Task :app:extractDeepLinksDebug
+2026-12-09T13:44:24.5228914Z > Task :app:parseDebugLocalResources
+2026-12-09T13:44:24.6229245Z > Task :app:processDebugMainManifest
+2026-12-09T13:44:24.7239278Z > Task :app:processDebugManifest
+2026-12-09T13:44:24.7269506Z > Task :app:preDebugUnitTestBuild UP-TO-DATE
+2026-12-09T13:44:24.7300162Z > Task :app:javaPreCompileDebug
+2026-12-09T13:44:24.7308433Z > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+2026-12-09T13:44:24.7309196Z > Task :app:processDebugManifestForPackage
+2026-12-09T13:44:24.9226978Z > Task :app:processDebugResources
+2026-12-09T13:44:40.1239592Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/GameActivity.kt:333:17 Unresolved reference 'marginTop'.
+2026-12-09T13:44:40.1240516Z 
+2026-12-09T13:44:40.1268595Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/GameActivity.kt:378:17 Unresolved reference 'marginTop'.
+2026-12-09T13:44:40.1296327Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/GameActivity.kt:476:13 Unresolved reference 'gravity'.
+2026-12-09T13:44:40.1297918Z > Task :app:compileDebugKotlin FAILED
+2026-12-09T13:44:40.1299111Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/GameActivity.kt:522:13 Unresolved reference 'gravity'.
+2026-12-09T13:44:40.1300746Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/GameActivity.kt:949:13 Unresolved reference 'gravity'.
+2026-12-09T13:44:40.1302267Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/GameActivity.kt:1102:13 Unresolved reference 'gravity'.
+2026-12-09T13:44:40.1304424Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:212:40 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1306312Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:212:40 Not enough information to infer type argument for 'T'.
+2026-12-09T13:44:40.1329712Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:212:57 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1351174Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:212:57 Not enough information to infer type argument for 'T'.
+2026-12-09T13:44:40.1374722Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:212:64 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1388027Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:266:38 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1428713Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:266:38 Not enough information to infer type argument for 'T'.
+2026-12-09T13:44:40.1430427Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:266:56 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1432083Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:266:56 Not enough information to infer type argument for 'T'.
+2026-12-09T13:44:40.1433766Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/Registries.kt:266:63 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1436016Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:445:25 Argument type mismatch: actual type is 'Unit', but 'Function4<@ParameterName(...) Int, @ParameterName(...) Int, @ParameterName(...) Int, @ParameterName(...) Int, Unit>' was expected.
+2026-12-09T13:44:40.1438294Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:445:25 Function invocation 'setAt(...)' expected.
+2026-12-09T13:44:40.1439897Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:452:31 Argument type mismatch: actual type is 'Int', but 'Double' was expected.
+2026-12-09T13:44:40.1441577Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:452:35 Argument type mismatch: actual type is 'Int', but 'Double' was expected.
+2026-12-09T13:44:40.1460251Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:453:31 Argument type mismatch: actual type is 'Int', but 'Double' was expected.
+2026-12-09T13:44:40.1462028Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:453:35 Argument type mismatch: actual type is 'Int', but 'Double' was expected.
+2026-12-09T13:44:40.1463790Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:454:64 Argument type mismatch: actual type is 'Double', but 'Int' was expected.
+2026-12-09T13:44:40.1465530Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:454:72 Argument type mismatch: actual type is 'Double', but 'Int' was expected.
+2026-12-09T13:44:40.1477446Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:457:13 Operator '==' cannot be applied to 'Int' and 'Double'.
+2026-12-09T13:44:40.1479552Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/engine/WorldGen.kt:457:31 Operator '==' cannot be applied to 'Int' and 'Double'.
+2026-12-09T13:44:40.1481397Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/Entities.kt:328:34 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'SettlementPlan?'.
+2026-12-09T13:44:40.1483541Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/Figures.kt:348:16 Cannot access 'fun partMatrix(out: Mat4, entity: Mat4, part: BoxPart, scratch: Mat4): Unit': it is private in 'com/terravox/mobcraft/game/BoxFigure'.
+2026-12-09T13:44:40.1485582Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:21:1 Class 'GLRenderer' is not abstract and does not implement abstract member:
+2026-12-09T13:44:40.1486681Z fun enqueueMesh(column: MeshedColumn): Unit
+2026-12-09T13:44:40.1487826Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:87:41 Unresolved reference 'MeshedColumn'.
+2026-12-09T13:44:40.1489388Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:328:79 Argument type mismatch: actual type is 'Array<Int>', but 'IntArray' was expected.
+2026-12-09T13:44:40.1491004Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:472:18 Unresolved reference 'camTargetX'.
+2026-12-09T13:44:40.1492413Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:473:18 Unresolved reference 'camTargetY'.
+2026-12-09T13:44:40.1493813Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:474:18 Unresolved reference 'camTargetZ'.
+2026-12-09T13:44:40.1495374Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:526:5 'enqueueMesh' overrides nothing. Potential signatures for overriding:
+2026-12-09T13:44:40.1496495Z fun enqueueMesh(column: MeshedColumn): Unit
+2026-12-09T13:44:40.1507852Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:526:38 Unresolved reference 'MeshedColumn'.
+2026-12-09T13:44:40.1509529Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:548:49 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1511155Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:548:49 Not enough information to infer type argument for 'T'.
+2026-12-09T13:44:40.1512585Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:550:31 Unresolved reference 'cx'.
+2026-12-09T13:44:40.1513859Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:550:42 Unresolved reference 'cz'.
+2026-12-09T13:44:40.1515489Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:551:31 Unresolved reference 'cx'.
+2026-12-09T13:44:40.1516772Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:551:40 Unresolved reference 'cz'.
+2026-12-09T13:44:40.1518076Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:552:39 Unresolved reference 'cx'.
+2026-12-09T13:44:40.1519235Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:552:48 Unresolved reference 'cz'.
+2026-12-09T13:44:40.1520592Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:553:30 Method 'iterator()' is ambiguous for this expression. Applicable candidates:
+2026-12-09T13:44:40.1521708Z fun <T> Enumeration<T>.iterator(): Iterator<T>
+2026-12-09T13:44:40.1522186Z fun <T> Iterator<T>.iterator(): Iterator<T>
+2026-12-09T13:44:40.1523060Z fun <K, V> Map<out K, V>.iterator(): Iterator<Map.Entry<K, V>>
+2026-12-09T13:44:40.1523810Z fun <K, V> MutableMap<K, V>.iterator(): MutableIterator<MutableMap.MutableEntry<K, V>>
+2026-12-09T13:44:40.1524469Z fun CharSequence.iterator(): CharIterator
+2026-12-09T13:44:40.1524951Z fun BufferedInputStream.iterator(): ByteIterator
+2026-12-09T13:44:40.1525908Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:553:30 Unresolved reference 'meshes'.
+2026-12-09T13:44:40.1527451Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/GLRenderer.kt:650:14 Unresolved reference 'setIdentity'.
+2026-12-09T13:44:40.1528935Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/Math3D.kt:61:5 'operator' modifier is not applicable to function: illegal function name.
+2026-12-09T13:44:40.1530424Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/SfxEngine.kt:112:21 Unresolved reference 'sin'.
+2026-12-09T13:44:40.1531743Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/SfxEngine.kt:162:25 Unresolved reference 'sin'.
+2026-12-09T13:44:40.1533028Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/SfxEngine.kt:180:54 Unresolved reference 'min'.
+2026-12-09T13:44:40.1534392Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/SfxEngine.kt:184:27 Unresolved reference 'sin'.
+2026-12-09T13:44:40.1535757Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/SfxEngine.kt:185:58 Unresolved reference 'sin'.
+2026-12-09T13:44:40.1537057Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/SfxEngine.kt:187:26 Unresolved reference 'sin'.
+2026-12-09T13:44:40.1538618Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:348:29 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1539988Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:349:26 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1541331Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1204:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1542656Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1204:42 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1544016Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1205:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1545386Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1205:48 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1546995Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1206:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1548504Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1206:49 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1549801Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1207:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1551128Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1207:47 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1552503Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1212:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1553865Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1212:42 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1555579Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1213:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1556970Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1213:48 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1558443Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1214:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1559791Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1214:49 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1561298Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1215:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1562678Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1215:47 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1564072Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1216:40 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1565401Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1218:18 Unresolved reference 'color'.
+2026-12-09T13:44:40.1566695Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1219:18 Unresolved reference 'rotX'.
+2026-12-09T13:44:40.1568152Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1219:37 Unresolved reference 'rotY'.
+2026-12-09T13:44:40.1569480Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1219:55 Unresolved reference 'rotZ'.
+2026-12-09T13:44:40.1570791Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1222:22 Unresolved reference 'w'.
+2026-12-09T13:44:40.1572112Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1223:22 Unresolved reference 'h'.
+2026-12-09T13:44:40.1573407Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1224:22 Unresolved reference 'd'.
+2026-12-09T13:44:40.1574720Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1225:22 Unresolved reference 'oy'.
+2026-12-09T13:44:40.1576123Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1227:22 Unresolved reference 'w'.
+2026-12-09T13:44:40.1577515Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1228:22 Unresolved reference 'h'.
+2026-12-09T13:44:40.1578543Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1229:22 Unresolved reference 'd'.
+2026-12-09T13:44:40.1579626Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1230:22 Unresolved reference 'oy'.
+2026-12-09T13:44:40.1580983Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1233:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1582196Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1233:42 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1583445Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1234:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1584799Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1234:49 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1586163Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1235:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1588144Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1235:47 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1589535Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1236:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1590846Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1236:48 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1591822Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1237:29 Unresolved reference 'tag'.
+2026-12-09T13:44:40.1592599Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1237:48 Unresolved reference 'color'.
+2026-12-09T13:44:40.1593364Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1263:25 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1594136Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1264:25 Unresolved reference 'rootX'.
+2026-12-09T13:44:40.1594884Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1265:25 Unresolved reference 'rootY'.
+2026-12-09T13:44:40.1595625Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1266:25 Unresolved reference 'rootZ'.
+2026-12-09T13:44:40.1596384Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1267:25 Unresolved reference 'rootRX'.
+2026-12-09T13:44:40.1597309Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1268:25 Unresolved reference 'rootRY'.
+2026-12-09T13:44:40.1598132Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1269:25 Unresolved reference 'rootRZ'.
+2026-12-09T13:44:40.1598897Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1271:22 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1599659Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1273:26 Unresolved reference 'rootX'.
+2026-12-09T13:44:40.1600418Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1274:26 Unresolved reference 'rootY'.
+2026-12-09T13:44:40.1601172Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1275:26 Unresolved reference 'rootZ'.
+2026-12-09T13:44:40.1601919Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1276:26 Unresolved reference 'rootRY'.
+2026-12-09T13:44:40.1602750Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1278:13 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1603779Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1278:26 Unresolved reference 'parts'.
+2026-12-09T13:44:40.1604532Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1278:35 Unresolved reference 'rotX'.
+2026-12-09T13:44:40.1605342Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1279:13 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1606156Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1279:26 Unresolved reference 'parts'.
+2026-12-09T13:44:40.1606898Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1279:35 Unresolved reference 'rotX'.
+2026-12-09T13:44:40.1607915Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1280:13 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1608855Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1280:26 Unresolved reference 'parts'.
+2026-12-09T13:44:40.1609608Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1280:35 Unresolved reference 'rotX'.
+2026-12-09T13:44:40.1610413Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1281:13 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1611226Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1281:26 Unresolved reference 'parts'.
+2026-12-09T13:44:40.1611966Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1281:35 Unresolved reference 'rotX'.
+2026-12-09T13:44:40.1613043Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1283:29 Cannot infer type for this parameter. Specify it explicitly.
+2026-12-09T13:44:40.1614277Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1283:42 Unresolved reference 'parts'.
+2026-12-09T13:44:40.1615435Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1283:51 Unresolved reference 'rotX'.
+2026-12-09T13:44:40.1616716Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1456:29 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1618152Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1457:26 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1619348Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1511:26 Unresolved reference 'visible'.
+2026-12-09T13:44:40.1620809Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1511:43 Argument type mismatch: actual type is 'FigureWithLimbs', but 'BoxFigure' was expected.
+2026-12-09T13:44:40.1622472Z e: file:///home/runner/work/Mobcraft/Mobcraft/app/src/main/java/com/terravox/mobcraft/game/VoxelGame.kt:1517:34 Return type mismatch: expected 'BoxFigure', actual 'FigureWithLimbs'.
+2026-12-09T13:44:40.2268061Z 
+2026-12-09T13:44:40.2269175Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796823828182.json
+2026-12-09T13:44:40.2328303Z FAILURE: Build failed with an exception.
+2026-12-09T13:44:40.2353424Z 
+2026-12-09T13:44:40.2354069Z 18 actionable tasks: 17 executed, 1 from cache
+2026-12-09T13:44:40.2354802Z * What went wrong:
+2026-12-09T13:44:40.2355326Z Execution failed for task ':app:compileDebugKotlin'.
+2026-12-09T13:44:40.2356534Z > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+2026-12-09T13:44:40.2358573Z    > Compilation error. See log for more details
+2026-12-09T13:44:40.2379252Z 
+2026-12-09T13:44:40.2379696Z * Try:
+2026-12-09T13:44:40.2380282Z > Run with --info or --debug option to get more log output.
+2026-12-09T13:44:40.2380904Z > Run with --scan to get full insights.
+2026-12-09T13:44:40.2381452Z > Get more help at https://help.gradle.org.
+2026-12-09T13:44:40.2381834Z 
+2026-12-09T13:44:40.2382057Z * Exception is:
+2026-12-09T13:44:40.2382764Z org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+2026-12-09T13:44:40.2384110Z 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:130)
+2026-12-09T13:44:40.2385259Z 	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:293)
+2026-12-09T13:44:40.2386383Z 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:128)
+2026-12-09T13:44:40.2388248Z 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:116)
+2026-12-09T13:44:40.2389765Z 	at org.gradle.api.internal.tasks.execution.ProblemsTaskPathTrackingTaskExecuter.execute(ProblemsTaskPathTrackingTaskExecuter.java:40)
+2026-12-09T13:44:40.2391268Z 	at org.gradle.api.internal.tasks.execution.FinalizePropertiesTaskExecuter.execute(FinalizePropertiesTaskExecuter.java:46)
+2026-12-09T13:44:40.2392721Z 	at org.gradle.api.internal.tasks.execution.ResolveTaskExecutionModeExecuter.execute(ResolveTaskExecutionModeExecuter.java:51)
+2026-12-09T13:44:40.2394164Z 	at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:57)
+2026-12-09T13:44:40.2395541Z 	at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:74)
+2026-12-09T13:44:40.2396848Z 	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+2026-12-09T13:44:40.2398338Z 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.executeTask(EventFiringTaskExecuter.java:77)
+2026-12-09T13:44:40.2399582Z 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:55)
+2026-12-09T13:44:40.2400817Z 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:52)
+2026-12-09T13:44:40.2402208Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+2026-12-09T13:44:40.2403713Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+2026-12-09T13:44:40.2405133Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T13:44:40.2406370Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2407790Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T13:44:40.2409130Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2410373Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+2026-12-09T13:44:40.2411630Z 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter.execute(EventFiringTaskExecuter.java:52)
+2026-12-09T13:44:40.2412796Z 	at org.gradle.execution.plan.LocalTaskNodeExecutor.execute(LocalTaskNodeExecutor.java:42)
+2026-12-09T13:44:40.2414102Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:331)
+2026-12-09T13:44:40.2415546Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:318)
+2026-12-09T13:44:40.2417496Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.lambda$execute$0(DefaultTaskExecutionGraph.java:314)
+2026-12-09T13:44:40.2418907Z 	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+2026-12-09T13:44:40.2420261Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:314)
+2026-12-09T13:44:40.2421850Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
+2026-12-09T13:44:40.2423129Z 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
+2026-12-09T13:44:40.2424070Z 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+2026-12-09T13:44:40.2425159Z 	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:111)
+2026-12-09T13:44:40.2426584Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+2026-12-09T13:44:40.2428200Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+2026-12-09T13:44:40.2429422Z 	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+2026-12-09T13:44:40.2430570Z 	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+2026-12-09T13:44:40.2431923Z 	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+2026-12-09T13:44:40.2433537Z 	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+2026-12-09T13:44:40.2434932Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+2026-12-09T13:44:40.2435791Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+2026-12-09T13:44:40.2436552Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T13:44:40.2437434Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2438575Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T13:44:40.2439768Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2440928Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+2026-12-09T13:44:40.2442160Z 	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+2026-12-09T13:44:40.2443526Z 	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+2026-12-09T13:44:40.2444806Z 	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+2026-12-09T13:44:40.2445955Z 	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+2026-12-09T13:44:40.2446994Z 	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:46)
+2026-12-09T13:44:40.2448194Z 	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+2026-12-09T13:44:40.2449412Z 	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+2026-12-09T13:44:40.2450784Z 	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+2026-12-09T13:44:40.2452050Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+2026-12-09T13:44:40.2453542Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+2026-12-09T13:44:40.2454675Z 	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+2026-12-09T13:44:40.2455693Z 	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+2026-12-09T13:44:40.2456848Z 	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+2026-12-09T13:44:40.2458167Z 	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+2026-12-09T13:44:40.2459780Z 	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
+2026-12-09T13:44:40.2460930Z 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+2026-12-09T13:44:40.2462033Z 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
+2026-12-09T13:44:40.2464980Z Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionException: A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+2026-12-09T13:44:40.2466901Z 	at org.gradle.workers.internal.DefaultWorkerExecutor$WorkItemExecution.waitForCompletion(DefaultWorkerExecutor.java:287)
+2026-12-09T13:44:40.2468421Z 	at org.gradle.internal.work.DefaultAsyncWorkTracker.lambda$waitForItemsAndGatherFailures$2(DefaultAsyncWorkTracker.java:130)
+2026-12-09T13:44:40.2469421Z 	at org.gradle.internal.Factories$1.create(Factories.java:31)
+2026-12-09T13:44:40.2470317Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.withoutLocks(DefaultWorkerLeaseService.java:335)
+2026-12-09T13:44:40.2471462Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.withoutLocks(DefaultWorkerLeaseService.java:318)
+2026-12-09T13:44:40.2472596Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.withoutLock(DefaultWorkerLeaseService.java:323)
+2026-12-09T13:44:40.2473797Z 	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForItemsAndGatherFailures(DefaultAsyncWorkTracker.java:126)
+2026-12-09T13:44:40.2475086Z 	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForItemsAndGatherFailures(DefaultAsyncWorkTracker.java:92)
+2026-12-09T13:44:40.2476172Z 	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForAll(DefaultAsyncWorkTracker.java:78)
+2026-12-09T13:44:40.2477356Z 	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForCompletion(DefaultAsyncWorkTracker.java:66)
+2026-12-09T13:44:40.2478361Z 	at org.gradle.api.internal.tasks.execution.TaskExecution$3.run(TaskExecution.java:252)
+2026-12-09T13:44:40.2479378Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+2026-12-09T13:44:40.2480530Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+2026-12-09T13:44:40.2481689Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T13:44:40.2482843Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2484008Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T13:44:40.2485210Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2486360Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+2026-12-09T13:44:40.2489855Z 	at org.gradle.api.internal.tasks.execution.TaskExecution.executeAction(TaskExecution.java:229)
+2026-12-09T13:44:40.2490953Z 	at org.gradle.api.internal.tasks.execution.TaskExecution.executeActions(TaskExecution.java:212)
+2026-12-09T13:44:40.2492142Z 	at org.gradle.api.internal.tasks.execution.TaskExecution.executeWithPreviousOutputFiles(TaskExecution.java:195)
+2026-12-09T13:44:40.2493512Z 	at org.gradle.api.internal.tasks.execution.TaskExecution.execute(TaskExecution.java:162)
+2026-12-09T13:44:40.2494453Z 	at org.gradle.internal.execution.steps.ExecuteStep.executeInternal(ExecuteStep.java:105)
+2026-12-09T13:44:40.2495424Z 	at org.gradle.internal.execution.steps.ExecuteStep.access$000(ExecuteStep.java:44)
+2026-12-09T13:44:40.2496291Z 	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:59)
+2026-12-09T13:44:40.2497437Z 	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:56)
+2026-12-09T13:44:40.2498635Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+2026-12-09T13:44:40.2500199Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+2026-12-09T13:44:40.2501551Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T13:44:40.2502916Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2504037Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T13:44:40.2505213Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2506296Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+2026-12-09T13:44:40.2507388Z 	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:56)
+2026-12-09T13:44:40.2508216Z 	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:44)
+2026-12-09T13:44:40.2509124Z 	at org.gradle.internal.execution.steps.CancelExecutionStep.execute(CancelExecutionStep.java:42)
+2026-12-09T13:44:40.2510132Z 	at org.gradle.internal.execution.steps.TimeoutStep.executeWithoutTimeout(TimeoutStep.java:75)
+2026-12-09T13:44:40.2511087Z 	at org.gradle.internal.execution.steps.TimeoutStep.execute(TimeoutStep.java:55)
+2026-12-09T13:44:40.2512083Z 	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:50)
+2026-12-09T13:44:40.2513297Z 	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:28)
+2026-12-09T13:44:40.2514499Z 	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.execute(RemovePreviousOutputsStep.java:67)
+2026-12-09T13:44:40.2515711Z 	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.execute(RemovePreviousOutputsStep.java:37)
+2026-12-09T13:44:40.2516948Z 	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:61)
+2026-12-09T13:44:40.2518409Z 	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:26)
+2026-12-09T13:44:40.2519775Z 	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:69)
+2026-12-09T13:44:40.2521088Z 	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:46)
+2026-12-09T13:44:40.2522327Z 	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:40)
+2026-12-09T13:44:40.2523449Z 	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:29)
+2026-12-09T13:44:40.2524552Z 	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithoutCache(BuildCacheStep.java:189)
+2026-12-09T13:44:40.2525651Z 	at org.gradle.internal.execution.steps.BuildCacheStep.executeAndStoreInCache(BuildCacheStep.java:145)
+2026-12-09T13:44:40.2526774Z 	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$4(BuildCacheStep.java:101)
+2026-12-09T13:44:40.2528331Z 	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$5(BuildCacheStep.java:101)
+2026-12-09T13:44:40.2529152Z 	at org.gradle.internal.Try$Success.map(Try.java:175)
+2026-12-09T13:44:40.2529952Z 	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithCache(BuildCacheStep.java:85)
+2026-12-09T13:44:40.2530967Z 	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$0(BuildCacheStep.java:74)
+2026-12-09T13:44:40.2531763Z 	at org.gradle.internal.Either$Left.fold(Either.java:115)
+2026-12-09T13:44:40.2532491Z 	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
+2026-12-09T13:44:40.2533395Z 	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:73)
+2026-12-09T13:44:40.2534313Z 	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:48)
+2026-12-09T13:44:40.2535362Z 	at org.gradle.internal.execution.steps.StoreExecutionStateStep.execute(StoreExecutionStateStep.java:46)
+2026-12-09T13:44:40.2536663Z 	at org.gradle.internal.execution.steps.StoreExecutionStateStep.execute(StoreExecutionStateStep.java:35)
+2026-12-09T13:44:40.2537923Z 	at org.gradle.internal.execution.steps.SkipUpToDateStep.executeBecause(SkipUpToDateStep.java:75)
+2026-12-09T13:44:40.2538896Z 	at org.gradle.internal.execution.steps.SkipUpToDateStep.lambda$execute$2(SkipUpToDateStep.java:53)
+2026-12-09T13:44:40.2539864Z 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
+2026-12-09T13:44:40.2540779Z 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
+2026-12-09T13:44:40.2542040Z 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
+2026-12-09T13:44:40.2543781Z 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:27)
+2026-12-09T13:44:40.2545715Z 	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:49)
+2026-12-09T13:44:40.2547660Z 	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:27)
+2026-12-09T13:44:40.2549424Z 	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:71)
+2026-12-09T13:44:40.2550957Z 	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:39)
+2026-12-09T13:44:40.2552359Z 	at org.gradle.internal.execution.steps.ResolveChangesStep.execute(ResolveChangesStep.java:65)
+2026-12-09T13:44:40.2553543Z 	at org.gradle.internal.execution.steps.ResolveChangesStep.execute(ResolveChangesStep.java:36)
+2026-12-09T13:44:40.2554738Z 	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:107)
+2026-12-09T13:44:40.2555811Z 	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:56)
+2026-12-09T13:44:40.2557720Z 	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:64)
+2026-12-09T13:44:40.2576806Z 	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:43)
+2026-12-09T13:44:40.2580296Z 	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.executeWithNonEmptySources(AbstractSkipEmptyWorkStep.java:125)
+2026-12-09T13:44:40.2581713Z 	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:61)
+2026-12-09T13:44:40.2583008Z 	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:36)
+2026-12-09T13:44:40.2584450Z 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsStartedStep.execute(MarkSnapshottingInputsStartedStep.java:38)
+2026-12-09T13:44:40.2585897Z 	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:36)
+2026-12-09T13:44:40.2587694Z 	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:23)
+2026-12-09T13:44:40.2588923Z 	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.execute(HandleStaleOutputsStep.java:75)
+2026-12-09T13:44:40.2589987Z 	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.execute(HandleStaleOutputsStep.java:41)
+2026-12-09T13:44:40.2591558Z 	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.lambda$execute$0(AssignMutableWorkspaceStep.java:35)
+2026-12-09T13:44:40.2592656Z 	at org.gradle.api.internal.tasks.execution.TaskExecution$4.withWorkspace(TaskExecution.java:289)
+2026-12-09T13:44:40.2593697Z 	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.execute(AssignMutableWorkspaceStep.java:31)
+2026-12-09T13:44:40.2594903Z 	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.execute(AssignMutableWorkspaceStep.java:22)
+2026-12-09T13:44:40.2596372Z 	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:40)
+2026-12-09T13:44:40.2597624Z 	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:23)
+2026-12-09T13:44:40.2598959Z 	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.lambda$execute$2(ExecuteWorkBuildOperationFiringStep.java:67)
+2026-12-09T13:44:40.2600578Z 	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:67)
+2026-12-09T13:44:40.2602168Z 	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:39)
+2026-12-09T13:44:40.2603448Z 	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:46)
+2026-12-09T13:44:40.2604372Z 	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:34)
+2026-12-09T13:44:40.2605246Z 	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:48)
+2026-12-09T13:44:40.2606136Z 	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:35)
+2026-12-09T13:44:40.2607092Z 	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:61)
+2026-12-09T13:44:40.2648947Z 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:127)
+2026-12-09T13:44:40.2650371Z 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:116)
+2026-12-09T13:44:40.2651864Z 	at org.gradle.api.internal.tasks.execution.ProblemsTaskPathTrackingTaskExecuter.execute(ProblemsTaskPathTrackingTaskExecuter.java:40)
+2026-12-09T13:44:40.2653382Z 	at org.gradle.api.internal.tasks.execution.FinalizePropertiesTaskExecuter.execute(FinalizePropertiesTaskExecuter.java:46)
+2026-12-09T13:44:40.2654754Z 	at org.gradle.api.internal.tasks.execution.ResolveTaskExecutionModeExecuter.execute(ResolveTaskExecutionModeExecuter.java:51)
+2026-12-09T13:44:40.2656153Z 	at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:57)
+2026-12-09T13:44:40.2657670Z 	at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:74)
+2026-12-09T13:44:40.2658873Z 	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+2026-12-09T13:44:40.2660115Z 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.executeTask(EventFiringTaskExecuter.java:77)
+2026-12-09T13:44:40.2661322Z 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:55)
+2026-12-09T13:44:40.2662484Z 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:52)
+2026-12-09T13:44:40.2663812Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+2026-12-09T13:44:40.2665792Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+2026-12-09T13:44:40.2667035Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T13:44:40.2669908Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2671140Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T13:44:40.2672342Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2673540Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+2026-12-09T13:44:40.2674729Z 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter.execute(EventFiringTaskExecuter.java:52)
+2026-12-09T13:44:40.2676102Z 	at org.gradle.execution.plan.LocalTaskNodeExecutor.execute(LocalTaskNodeExecutor.java:42)
+2026-12-09T13:44:40.2677454Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:331)
+2026-12-09T13:44:40.2678770Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:318)
+2026-12-09T13:44:40.2680334Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.lambda$execute$0(DefaultTaskExecutionGraph.java:314)
+2026-12-09T13:44:40.2681733Z 	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+2026-12-09T13:44:40.2683105Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:314)
+2026-12-09T13:44:40.2684714Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
+2026-12-09T13:44:40.2686070Z 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
+2026-12-09T13:44:40.2687904Z 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+2026-12-09T13:44:40.2688930Z 	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:111)
+2026-12-09T13:44:40.2690077Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+2026-12-09T13:44:40.2691311Z 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+2026-12-09T13:44:40.2692403Z 	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+2026-12-09T13:44:40.2693441Z 	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+2026-12-09T13:44:40.2696550Z 	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+2026-12-09T13:44:40.2698177Z 	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+2026-12-09T13:44:40.2699618Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+2026-12-09T13:44:40.2701057Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+2026-12-09T13:44:40.2702355Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T13:44:40.2703483Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2704671Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T13:44:40.2706164Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2707539Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+2026-12-09T13:44:40.2708804Z 	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+2026-12-09T13:44:40.2710188Z 	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+2026-12-09T13:44:40.2711466Z 	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+2026-12-09T13:44:40.2712672Z 	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+2026-12-09T13:44:40.2713756Z 	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:46)
+2026-12-09T13:44:40.2714797Z 	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+2026-12-09T13:44:40.2716250Z 	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+2026-12-09T13:44:40.2717788Z 	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+2026-12-09T13:44:40.2719053Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+2026-12-09T13:44:40.2720200Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+2026-12-09T13:44:40.2721303Z 	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+2026-12-09T13:44:40.2722345Z 	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+2026-12-09T13:44:40.2723488Z 	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+2026-12-09T13:44:40.2724683Z 	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+2026-12-09T13:44:40.2725792Z 	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
+2026-12-09T13:44:40.2726903Z 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+2026-12-09T13:44:40.2728084Z 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
+2026-12-09T13:44:40.2729214Z Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilation error. See log for more details
+2026-12-09T13:44:40.2730397Z 	at org.jetbrains.kotlin.gradle.tasks.TasksUtilsKt.throwExceptionIfCompilationFailed(tasksUtils.kt:21)
+2026-12-09T13:44:40.2731520Z 	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.run(GradleKotlinCompilerWork.kt:119)
+2026-12-09T13:44:40.2732888Z 	at org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction.execute(GradleCompilerRunnerWithWorkers.kt:74)
+2026-12-09T13:44:40.2734216Z 	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:63)
+2026-12-09T13:44:40.2735243Z 	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:66)
+2026-12-09T13:44:40.2736304Z 	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:62)
+2026-12-09T13:44:40.2737565Z 	at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:100)
+2026-12-09T13:44:40.2738584Z 	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:62)
+2026-12-09T13:44:40.2739516Z 	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
+2026-12-09T13:44:40.2740319Z 	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+2026-12-09T13:44:40.2741474Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+2026-12-09T13:44:40.2743176Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+2026-12-09T13:44:40.2744437Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T13:44:40.2745567Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2746686Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T13:44:40.2748540Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T13:44:40.2749629Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+2026-12-09T13:44:40.2750717Z 	at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+2026-12-09T13:44:40.2751860Z 	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:59)
+2026-12-09T13:44:40.2752867Z 	at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:174)
+2026-12-09T13:44:40.2753977Z 	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:194)
+2026-12-09T13:44:40.2755296Z 	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:127)
+2026-12-09T13:44:40.2756532Z 	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:169)
+2026-12-09T13:44:40.2757637Z 	at org.gradle.internal.Factories$1.create(Factories.java:31)
+2026-12-09T13:44:40.2758441Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+2026-12-09T13:44:40.2759482Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+2026-12-09T13:44:40.2760605Z 	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:132)
+2026-12-09T13:44:40.2761758Z 	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:164)
+2026-12-09T13:44:40.2762997Z 	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:133)
+2026-12-09T13:44:40.2763823Z 	... 2 more
+2026-12-09T13:44:40.2763986Z 
+2026-12-09T13:44:40.2763992Z 
+2026-12-09T13:44:40.2764123Z BUILD FAILED in 56s
+2026-12-09T13:44:40.6643651Z ##[error]Process completed with exit code 1.
+2026-12-09T13:44:40.6820715Z Post job cleanup.
+2026-12-09T13:44:40.8829585Z In post-action step
+2026-12-09T13:44:40.8839532Z ##[group]Stopping Gradle daemons
+2026-12-09T13:44:40.8840338Z Stopping Gradle daemons for /home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.13
+2026-12-09T13:44:40.8852186Z [command]/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.13/bin/gradle --stop
+2026-12-09T13:44:41.5628969Z Stopping Daemon(s)
+2026-12-09T13:44:41.5629907Z 1 Daemon stopped
+2026-12-09T13:44:41.6064931Z ##[endgroup]
+2026-12-09T13:44:41.6065602Z Not performing cache-cleanup due to build failure
+2026-12-09T13:44:41.6066576Z ##[group]Caching Gradle state
+2026-12-09T13:44:41.8448567Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --files-from manifest.txt --use-compress-program zstdmt
+2026-12-09T13:44:41.9973256Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --files-from manifest.txt --use-compress-program zstdmt
+2026-12-09T13:44:42.3358064Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --files-from manifest.txt --use-compress-program zstdmt
+2026-12-09T13:44:42.4848544Z Sent 105028 of 105028 (100.0%), 0.3 MBs/sec
+2026-12-09T13:44:42.7563200Z Saved cache entry with key gradle-kotlin-dsl-v1-0c2fcd2a167dff395927146d1a4c3e43 from /home/runner/.gradle/caches/*/kotlin-dsl/accessors/*/,/home/runner/.gradle/caches/*/kotlin-dsl/scripts/*/ in 953ms
+2026-12-09T13:44:43.7420725Z Sent 0 of 178849126 (0.0%), 0.0 MBs/sec
+2026-12-09T13:44:44.2153851Z Sent 56885248 of 70447768 (80.7%), 54.3 MBs/sec
+2026-12-09T13:44:44.6461646Z Sent 70447768 of 70447768 (100.0%), 47.0 MBs/sec
+2026-12-09T13:44:44.7417432Z Sent 111740262 of 178849126 (62.5%), 53.3 MBs/sec
+2026-12-09T13:44:44.8407092Z Sent 178849126 of 178849126 (100.0%), 81.2 MBs/sec
+2026-12-09T13:44:44.8818376Z Saved cache entry with key gradle-transforms-v1-f9b635fcfda96fb9093f878ca7210f83 from /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 2873ms
+2026-12-09T13:44:45.5230788Z Saved cache entry with key gradle-dependencies-v1-d65f7ca3bbd2929894579aeebcc0822c from /home/runner/.gradle/caches/modules-*/files-*/*/*/*/* in 3744ms
+2026-12-09T13:44:45.6442302Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/Mobcraft/Mobcraft --files-from manifest.txt --use-compress-program zstdmt
+2026-12-09T13:44:46.3414284Z Sent 675104 of 675104 (100.0%), 1.5 MBs/sec
+2026-12-09T13:44:46.5790084Z Saved cache entry with key gradle-home-v1|Linux-X64|build[5df42585ae8f8da228c604b8b4e8707c]-db2707f1f801b458294283ac0c162a3429dd7da9 from /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 946ms
+2026-12-09T13:44:46.5791849Z ##[endgroup]
+2026-12-09T13:44:46.5798564Z Generating Job Summary
+2026-12-09T13:44:46.5810347Z Completed post-action step
+2026-12-09T13:44:46.6011479Z Post job cleanup.
+2026-12-09T13:44:46.7193671Z Post job cleanup.
+2026-12-09T13:44:46.8023625Z [command]/usr/bin/git version
+2026-12-09T13:44:46.8071211Z git version 2.56.1
+2026-12-09T13:44:46.8104780Z Temporarily overriding HOME='/home/runner/work/_temp/d214916a-bc25-4178-81b7-81f0152273bf' before making global git config changes
+2026-12-09T13:44:46.8106237Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-09T13:44:46.8112178Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Mobcraft/Mobcraft
+2026-12-09T13:44:46.8157678Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T13:44:46.8201581Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T13:44:46.8506920Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T13:44:46.8542631Z http.https://github.com/.extraheader
+2026-12-09T13:44:46.8559597Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-09T13:44:46.8610535Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T13:44:46.8941904Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T13:44:46.8975135Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T13:44:46.9347604Z Cleaning up orphan processes
+2026-12-09T13:44:46.9661136Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: gradle/actions/setup-gradle@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

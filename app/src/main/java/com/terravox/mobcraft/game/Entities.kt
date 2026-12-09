@@ -324,7 +324,7 @@ class SettlerManager {
                 if (loadedRegions.contains(rKey)) continue
                 loadedRegions.add(rKey)
 
-                val plan: SettlementPlan? = generator.getSettlementForRegion(rx, rz) ?: continue
+                val plan = generator.getSettlementForRegion(rx, rz) ?: continue
                 for (spec in plan.settlers) {
                     spawnSettler(spec)
                 }

@@ -209,7 +209,7 @@ class CraftingRecipe(
     val requiresSmelter: Boolean = false,
 )
 
-val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls(48).also { arr ->
+val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(48).also { arr ->
     fun def(
         id: Int, name: String, hardness: Double, tool: String, tier: Int,
         drop: Int, dropCount: Int, solid: Boolean, opaque: Boolean, liquid: Boolean,
@@ -263,7 +263,7 @@ val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls(48).also { arr ->
 
 fun blockDef(id: Int): BlockDef? = if (id in BLOCK_REGISTRY.indices) BLOCK_REGISTRY[id] else null
 
-val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls(256).also { arr ->
+val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls<ItemDef?>(256).also { arr ->
     fun def(id: Int, name: String, category: String, maxStack: Int, color: Long, atlasTile: Int = -1, placesBlock: Int = -1) {
         arr[id] = ItemDef(id, name, category, maxStack, placesBlock, null, 0, 0.0, 0, 0, 0, argb(color), atlasTile)
     }

@@ -48,7 +48,7 @@ class BoxFigure(val parts: ArrayList<BoxPart> = ArrayList()) {
 
     fun tag(name: String): BoxPart? = tags[name]
 
-    private fun partMatrix(out: Mat4, entity: Mat4, part: BoxPart, scratch: Mat4) {
+    fun partMatrix(out: Mat4, entity: Mat4, part: BoxPart, scratch: Mat4) {
         // Rotate the offset by the part rotation: M = T(pivot) * R * T(offset) * S
         var ox = part.ox
         var oy = part.oy

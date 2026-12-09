@@ -191,8 +191,10 @@ class VoxelGame(
     val hostiles = HostileManager()
 
     // Player visuals
-    private val viewModelFigure = Figures.buildViewModelFigure()
-    private val avatarFigure = Figures.buildPlayerAvatarFigure()
+    private val viewModelLimbs = Figures.buildViewModelFigure()
+    private val viewModelFigure get() = viewModelLimbs.figure
+    private val avatarLimbs = Figures.buildPlayerAvatarFigure()
+    private val avatarFigure get() = avatarLimbs.figure
     private var swingTimer = 0.0
     private var avatarWalkPhase = 0.0
     private var lastHeldItemId = -1

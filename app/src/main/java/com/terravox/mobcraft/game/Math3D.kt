@@ -58,7 +58,7 @@ class Mat4 {
         m[15] = 1f
     }
 
-    operator fun setFrom(other: Mat4) {
+    fun setFrom(other: Mat4) {
         System.arraycopy(other.m, 0, m, 0, 16)
     }
 

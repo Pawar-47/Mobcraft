@@ -4,6 +4,7 @@ import android.opengl.GLES30 as GL
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import com.terravox.mobcraft.engine.CHUNK_SIZE
+import com.terravox.mobcraft.engine.MeshedColumn
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import java.nio.ByteBuffer
@@ -305,7 +306,7 @@ class GLRenderer(
             floatArrayOf(lo, lo, lo), floatArrayOf(hi, lo, lo), floatArrayOf(hi, lo, hi), floatArrayOf(lo, lo, hi),
             floatArrayOf(lo, hi, lo), floatArrayOf(hi, hi, lo), floatArrayOf(hi, hi, hi), floatArrayOf(lo, hi, hi),
         )
-        val edges = arrayOf(
+        val edges = intArrayOf(
             0, 1, 1, 2, 2, 3, 3, 0,
             4, 5, 5, 6, 6, 7, 7, 4,
             0, 4, 1, 5, 2, 6, 3, 7,
@@ -469,9 +470,9 @@ class GLRenderer(
 
     /** Fills a billboard model matrix (right/up/forward columns + translation). */
     private fun billboardMatrix(out: Mat4, cx: Double, cy: Double, cz: Double, size: Double) {
-        var fx = camTargetX - game.camX
-        var fy = camTargetY - game.camY
-        var fz = camTargetZ - game.camZ
+        var fx = game.camTargetX - game.camX
+        var fy = game.camTargetY - game.camY
+        var fz = game.camTargetZ - game.camZ
         val fl = Math.sqrt(fx * fx + fy * fy + fz * fz).coerceAtLeast(1e-6)
         fx /= fl; fy /= fl; fz /= fl
         // right = normalize(cross(forward, up))
@@ -647,7 +648,7 @@ class GLRenderer(
 
         // Stars rotate with the sun around the Z axis
         GL.glUseProgram(lineProgram)
-        Mat4.setIdentity(modelMat)
+        modelMat.setIdentity()
         val cz = kotlin.math.cos(sunAngle)
         val sz = kotlin.math.sin(sunAngle)
         modelMat.m[0] = cz.toFloat(); modelMat.m[4] = (-sz).toFloat()
