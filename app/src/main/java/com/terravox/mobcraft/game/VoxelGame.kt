@@ -101,10 +101,30 @@ class VoxelGame(
 
     var renderBridge: RenderBridge? = null
 
+    /**
+     * Actions posted from the UI thread and run on the GL thread inside tick().
+     * World reset/load/save touch chunk maps, the worker and delta edits, which the GL
+     * thread is using every frame — doing that from the UI thread crashes the game.
+     */
+    private val pendingActions = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>()
+
+    fun postAction(action: () -> Unit) {
+        pendingActions.add(action)
+    }
+
+    private fun drainActions() {
+        while (true) {
+            val action = pendingActions.poll() ?: break
+            action()
+        }
+    }
+
     // Simulation state
     private var running = true
+    @Volatile
     var playActive = false // false = live title camera pan
         private set
+    @Volatile
     var paused = false
         private set
     var mode = GameMode.SURVIVAL
@@ -390,8 +410,10 @@ class VoxelGame(
 
     private fun updateFog() {
         if (!isUnderwaterNow) {
-            fogNear = (renderRadius * CHUNK_SIZE * 0.45).toFloat()
-            fogFar = (renderRadius * CHUNK_SIZE * 1.15).toFloat()
+            // Haze starts only past ~72% of the loaded radius so the world stays sharp
+            val radiusBlocks = (renderRadius * CHUNK_SIZE).toFloat()
+            fogNear = radiusBlocks * 0.72f
+            fogFar = radiusBlocks
         }
     }
 
@@ -1342,8 +1364,10 @@ class VoxelGame(
             sb = sb + (duskB - sb) * duskAmt
             skyR = sr.toFloat(); skyG = sg.toFloat(); skyB = sb.toFloat()
             fogR = skyR; fogG = skyG; fogB = skyB
-            fogNear = (renderRadius * CHUNK_SIZE * 0.45).toFloat()
-            fogFar = (renderRadius * CHUNK_SIZE * 1.15).toFloat()
+            // Keep the loaded area clear: haze only near the outer edge of the render distance
+            val radiusBlocks = (renderRadius * CHUNK_SIZE).toFloat()
+            fogNear = radiusBlocks * 0.72f
+            fogFar = radiusBlocks * 1.0f
         }
 
         // Global light multiplier (warm sun + cool ambient approximation)
@@ -1419,6 +1443,8 @@ class VoxelGame(
     // ------------------------------------------------------------------- tick
 
     fun tick(rawDtNanos: Long) {
+        // UI-thread requests (enter world, save, tier/radius changes) run here, on the GL thread
+        drainActions()
         val now = lastTimeNanos
         lastTimeNanos = rawDtNanos
         val rawDt = if (now == 0L) 0.016 else (rawDtNanos - now) / 1_000_000_000.0

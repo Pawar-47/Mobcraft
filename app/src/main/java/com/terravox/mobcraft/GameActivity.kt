@@ -95,7 +95,8 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private val autosave = object : Runnable {
         override fun run() {
             if (screen == "playing") {
-                game.saveNow()
+                // Saving walks delta edits and chunk mirrors owned by the GL thread
+                game.postAction { game.saveNow() }
                 ui.postDelayed(this, 18000)
             }
         }
@@ -103,6 +104,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashReporter()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         game = VoxelGame(filesDir, this, sfx)
@@ -121,11 +123,56 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         savedWorld = game.loadSavedWorld()
         showTitle(true)
         refreshContinueButton()
+        lastCrashSummary()?.let { titleStatus?.text = "previous crash: $it" }
     }
 
     // ------------------------------------------------------------------ UI
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    /**
+     * Records every uncaught exception to filesDir/last_crash.txt. A crash on a worker or the
+     * GL thread is also shown on screen (the process is kept alive) so it can be read and reported.
+     */
+    private fun installCrashReporter() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            val sw = java.io.StringWriter()
+            error.printStackTrace(java.io.PrintWriter(sw))
+            val trace = sw.toString()
+            try {
+                java.io.File(filesDir, "last_crash.txt").writeText(trace)
+            } catch (ignored: Throwable) {
+            }
+            if (thread !== Looper.getMainLooper().thread) {
+                ui.post { showCrashTrace(trace) }
+            } else {
+                previous?.uncaughtException(thread, error)
+            }
+        }
+    }
+
+    private fun showCrashTrace(trace: String) {
+        val tv = TextView(this).apply {
+            text = "CRASH (screenshot this)\n\n$trace"
+            setTextIsSelectable(true)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.BLACK)
+            textSize = 8f
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+        val scroller = ScrollView(this)
+        scroller.addView(tv)
+        setContentView(scroller)
+    }
+
+    private fun lastCrashSummary(): String? {
+        val file = java.io.File(filesDir, "last_crash.txt")
+        if (!file.exists()) return null
+        val first = file.readLines().firstOrNull { it.isNotBlank() && !it.startsWith("java.") && !it.startsWith("\tat ") }
+            ?: return "previous crash recorded"
+        return first.take(120)
+    }
 
     private fun buildUi() {
         root = FrameLayout(this)
@@ -363,7 +410,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             text = "1P"
             textSize = 10f
             isAllCaps = false
-            setOnClickListener { game.cycleCameraMode() }
+            setOnClickListener { game.postAction { game.cycleCameraMode() } }
         }
         controls.addView(cameraButton)
         val muteBtn = Button(this).apply {
@@ -442,7 +489,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         }
         for (i in 0 until 9) {
             val slot = ItemSlotView(this)
-            slot.setOnClickListener { game.selectHotbar(i) }
+            slot.setOnClickListener { game.postAction { game.selectHotbar(i) } }
             hotbarSlots[i] = slot
             hotbarRow.addView(
                 slot,
@@ -516,7 +563,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 setBackgroundColor(Color.parseColor("#10b981"))
                 setTextColor(Color.BLACK)
                 setOnClickListener {
-                    game.respawnPlayer()
+                    game.postAction { game.respawnPlayer() }
                     deathLayer?.visibility = View.GONE
                 }
             },
@@ -568,7 +615,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 textSize = 10f
                 isAllCaps = false
                 setOnClickListener {
-                    game.setGraphicsTier(tier.first)
+                    game.postAction { game.setGraphicsTier(tier.first) }
                     refreshTierButtons(tierButtons)
                 }
             }
@@ -599,8 +646,8 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, value: Int, fromUser: Boolean) {
                     if (fromUser) {
-                        game.setRenderRadius(value)
-                        radiusLabel.text = "${game.renderRadius} Chunks (${game.renderRadius * 16}m)"
+                        game.postAction { game.setRenderRadius(value) }
+                        radiusLabel.text = "$value Chunks (${value * 16}m)"
                     }
                 }
 
@@ -616,8 +663,8 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             isAllCaps = false
             setOnClickListener {
                 val next = if (game.mode == GameMode.SURVIVAL) GameMode.CREATIVE else GameMode.SURVIVAL
-                game.setMode(next)
-                text = "Mode: ${if (game.mode == GameMode.SURVIVAL) "Survival" else "Creative"}"
+                game.postAction { game.setMode(next) }
+                text = "Mode: ${if (next == GameMode.SURVIVAL) "Survival" else "Creative"}"
             }
             text = "Mode: Survival"
         }
@@ -626,10 +673,9 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             textSize = 11f
             isAllCaps = false
             setOnClickListener {
-                if (game.saveNow()) {
-                    saveNotice?.visibility = View.VISIBLE
-                    ui.postDelayed({ saveNotice?.visibility = View.GONE }, 1800)
-                }
+                game.postAction { game.saveNow() }
+                saveNotice?.visibility = View.VISIBLE
+                ui.postDelayed({ saveNotice?.visibility = View.GONE }, 1800)
             }
         }
         modeRow.addView(modeToggle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
@@ -651,7 +697,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 textSize = 11f
                 isAllCaps = false
                 setOnClickListener {
-                    game.saveNow()
+                    game.postAction { game.saveNow() }
                     leaveToTitle()
                 }
             },
@@ -710,7 +756,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 isAllCaps = false
                 setOnClickListener {
                     val next = !game.isCrouching
-                    game.setCrouch(next)
+                    game.postAction { game.setCrouch(next) }
                     setBackgroundColor(if (next) Color.parseColor("#b45309") else Color.parseColor("#1e293b"))
                 }
             }
@@ -725,7 +771,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 setBackgroundColor(Color.parseColor("#047857"))
                 setTextColor(Color.WHITE)
                 visibility = View.GONE
-                setOnClickListener { game.triggerInteract() }
+                setOnClickListener { game.postAction { game.triggerInteract() } }
             }
             talkButton = talk
             colA.addView(talk, LinearLayout.LayoutParams(dp(52), dp(44)))
@@ -738,10 +784,10 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 setOnTouchListener { _, event ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            game.setTouchMine(true); true
+                            game.postAction { game.setTouchMine(true) }; true
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            game.setTouchMine(false); true
+                            game.postAction { game.setTouchMine(false) }; true
                         }
                         else -> true
                     }
@@ -754,7 +800,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 isAllCaps = false
                 setBackgroundColor(Color.parseColor("#14532d"))
                 setTextColor(Color.WHITE)
-                setOnClickListener { game.triggerPlaceAction() }
+                setOnClickListener { game.postAction { game.triggerPlaceAction() } }
             }
             colA.addView(place, LinearLayout.LayoutParams(dp(52), dp(52)).apply { topMargin = dp(10) })
             val colB = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -762,7 +808,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 text = "1P"
                 textSize = 10f
                 isAllCaps = false
-                setOnClickListener { game.cycleCameraMode() }
+                setOnClickListener { game.postAction { game.cycleCameraMode() } }
             }
             colB.addView(cam, LinearLayout.LayoutParams(dp(52), dp(40)))
             val craft = Button(context).apply {
@@ -778,7 +824,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 isAllCaps = false
                 setBackgroundColor(Color.parseColor("#0c4a6e"))
                 setTextColor(Color.WHITE)
-                setOnClickListener { game.triggerTouchJump() }
+                setOnClickListener { game.postAction { game.triggerTouchJump() } }
             }
             colB.addView(jump, LinearLayout.LayoutParams(dp(56), dp(56)).apply { topMargin = dp(10) })
             cluster.addView(colA)
@@ -838,7 +884,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                             val dy = event.getY(i) - lookY
                             lookX = event.getX(i)
                             lookY = event.getY(i)
-                            game.addTouchLook(dx.toDouble(), dy.toDouble())
+                            game.postAction { game.addTouchLook(dx.toDouble(), dy.toDouble()) }
                         }
                     }
                     return true
@@ -888,10 +934,13 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         game.clearSavedWorld()
         savedWorld = null
         refreshContinueButton()
-        game.resetWorld(seed, selectedMode, null)
-        game.setGraphicsTier(GraphicsTier.MID)
-        game.setPlayActive(true)
-        game.setPaused(false)
+        // World creation rewrites chunk maps and the worker; it must happen on the GL thread.
+        game.postAction {
+            game.resetWorld(seed, selectedMode, null)
+            game.setGraphicsTier(GraphicsTier.MID)
+            game.setPlayActive(true)
+            game.setPaused(false)
+        }
         paused = false
         showCraft = false
         activeSettler = null
@@ -904,11 +953,14 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private fun resumeSavedWorld() {
         val saved = savedWorld ?: return
         seedInput.setText(saved.seed)
-        setSelectedMode(if (saved.mode == "survival") GameMode.SURVIVAL else GameMode.CREATIVE)
-        game.resetWorld(saved.seed, if (saved.mode == "survival") GameMode.SURVIVAL else GameMode.CREATIVE, saved)
-        game.setGraphicsTier(GraphicsTier.MID)
-        game.setPlayActive(true)
-        game.setPaused(false)
+        val savedMode = if (saved.mode == "survival") GameMode.SURVIVAL else GameMode.CREATIVE
+        setSelectedMode(savedMode)
+        game.postAction {
+            game.resetWorld(saved.seed, savedMode, saved)
+            game.setGraphicsTier(GraphicsTier.MID)
+            game.setPlayActive(true)
+            game.setPaused(false)
+        }
         paused = false
         showCraft = false
         activeSettler = null
@@ -920,14 +972,16 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
 
     private fun resumeGame() {
         paused = false
-        game.setPaused(false)
+        game.postAction { game.setPaused(false) }
         pauseLayer?.visibility = View.GONE
     }
 
     private fun leaveToTitle() {
         paused = false
-        game.setPaused(false)
-        game.setPlayActive(false)
+        game.postAction {
+            game.setPaused(false)
+            game.setPlayActive(false)
+        }
         savedWorld = game.loadSavedWorld()
         refreshContinueButton()
         ui.removeCallbacks(autosave)
@@ -1021,7 +1075,8 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                             refreshSlots()
                         }
                     } else {
-                        game.swapInventorySlots(swapSource!!, idx)
+                        val src = swapSource!!
+                        game.postAction { game.swapInventorySlots(src, idx) }
                         swapSource = null
                         refreshSlots()
                     }
@@ -1059,9 +1114,9 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                     isAllCaps = false
                     text = "${def.name}${if (def.maxStack > 1) " ×16" else ""}"
                     setOnClickListener {
-                        game.giveItem(def.id, if (def.maxStack > 1) 16 else 1)
+                        game.postAction { game.giveItem(def.id, if (def.maxStack > 1) 16 else 1) }
                         sfx.playCraft()
-                        refreshSlots()
+                        ui.postDelayed({ refreshSlots() }, 50)
                     }
                 }
                 listCol.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(2) })
@@ -1088,10 +1143,12 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                     isEnabled = craftable
                     text = "${outDef.name} ×${recipe.outputCount}  [$badge]\n$ingText"
                     setOnClickListener {
-                        if (game.consumeItems(recipe.ingredients.map { Pair(it.item, it.count) })) {
-                            game.giveItem(recipe.output, recipe.outputCount)
-                            sfx.playCraft()
-                            buildCraftLayer() // rebuild to refresh counts
+                        game.postAction {
+                            if (game.consumeItems(recipe.ingredients.map { Pair(it.item, it.count) })) {
+                                game.giveItem(recipe.output, recipe.outputCount)
+                                sfx.playCraft()
+                                ui.post { buildCraftLayer() } // rebuild to refresh counts
+                            }
                         }
                     }
                 }
@@ -1172,10 +1229,12 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 isEnabled = affordable
                 text = "${giveDef?.name} $have/${offer.giveCount} → ${recDef?.name} ×${offer.receiveCount}  [Barter]"
                 setOnClickListener {
-                    if (game.consumeItems(listOf(Pair(offer.giveItem, offer.giveCount)))) {
-                        game.giveItem(offer.receiveItem, offer.receiveCount)
-                        sfx.playCraft()
-                        buildTradeLayer(name, profession)
+                    game.postAction {
+                        if (game.consumeItems(listOf(Pair(offer.giveItem, offer.giveCount)))) {
+                            game.giveItem(offer.receiveItem, offer.receiveCount)
+                            sfx.playCraft()
+                            ui.post { buildTradeLayer(name, profession) }
+                        }
                     }
                 }
             }
@@ -1330,7 +1389,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         super.onPause()
         glView.onPause()
         if (screen == "playing") {
-            game.saveNow()
+            game.postAction { game.saveNow() }
         }
     }
 

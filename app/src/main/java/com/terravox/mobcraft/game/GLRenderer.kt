@@ -132,7 +132,6 @@ class GLRenderer(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         val terrainVs = """
             uniform mat4 uMvp;
-            uniform vec3 uCamPos;
             uniform vec2 uFogRange;
             uniform vec2 uUvOffset;
             attribute vec3 aPos;
@@ -142,10 +141,13 @@ class GLRenderer(
             varying vec3 vCol;
             varying float vFog;
             void main() {
-                gl_Position = uMvp * vec4(aPos, 1.0);
+                // aPos is chunk-local, so fog distance must come from the projected vertex,
+                // not from aPos vs. the world-space camera position.
+                vec4 clip = uMvp * vec4(aPos, 1.0);
+                gl_Position = clip;
                 vUv = aUv + uUvOffset;
                 vCol = aCol;
-                float d = distance(aPos, uCamPos);
+                float d = max(0.0, clip.w); // view-space depth (clip.w = -viewZ here)
                 vFog = clamp((d - uFogRange.x) / max(0.001, uFogRange.y - uFogRange.x), 0.0, 1.0);
             }
         """.trimIndent()
@@ -169,16 +171,16 @@ class GLRenderer(
 
         val solidVs = """
             uniform mat4 uMvp;
-            uniform vec3 uCamPos;
             uniform vec2 uFogRange;
             attribute vec3 aPos;
             attribute vec3 aNormal;
             varying vec3 vNormal;
             varying float vFog;
             void main() {
-                gl_Position = uMvp * vec4(aPos, 1.0);
+                vec4 clip = uMvp * vec4(aPos, 1.0);
+                gl_Position = clip;
                 vNormal = aNormal;
-                float d = distance(aPos, uCamPos);
+                float d = max(0.0, clip.w);
                 vFog = clamp((d - uFogRange.x) / max(0.001, uFogRange.y - uFogRange.x), 0.0, 1.0);
             }
         """.trimIndent()
