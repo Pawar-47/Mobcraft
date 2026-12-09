@@ -70,6 +70,12 @@ object Atlas {
         return (255 shl 24) or (r shl 16) or (g shl 8) or b
     }
 
+    /** Translucent ARGB used by sky billboards (sun, moon, cloud). */
+    private fun alphaColor(rgb: Int, alpha: Double): Int {
+        val a = (Math.max(0.0, Math.min(1.0, alpha)) * 255).toInt()
+        return (a shl 24) or (rgb and 0xFFFFFF)
+    }
+
     private val pixels = IntArray(SIZE * SIZE)
 
     private fun drawTile(tileIdx: Int, painter: (px: Int, py: Int, rand: Double) -> Int) {
@@ -273,26 +279,26 @@ object Atlas {
             paintCracks(50, 3)
             paintCracks(51, 4)
 
-            // 52: Sun, 53: Moon, 54: Cloud puffs
+            // 52: Sun, 53: Moon, 54: Cloud puffs (translucent sky billboards)
             drawTile(52) { x, y, r ->
                 val d = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
-                if (d > 7.2) transparent
-                else if (d > 5.6) blendOverBlack(0xffd24d, 0.35)
-                else blendOverBlack(0xfff3b0, min(1.0, 0.82 + r * 0.18))
+                if (d > 7.2) alphaColor(0xffd24d, 0.0)
+                else if (d > 5.6) alphaColor(0xffd24d, 0.45)
+                else alphaColor(0xfff3b0, min(1.0, 0.82 + r * 0.18))
             }
             drawTile(53) { x, y, r ->
                 val d = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
-                if (d > 6.6) transparent
-                else if (d > 5.4) blendOverBlack(0xd8e2ee, 0.3)
+                if (d > 6.6) alphaColor(0xd8e2ee, 0.0)
+                else if (d > 5.4) alphaColor(0xd8e2ee, 0.4)
                 else {
                     val crater = ((x * 5 + y * 3) % 11 == 0 && r > 0.55)
-                    blendOverBlack(if (crater) 0xaebccb else 0xe8eef6, min(1.0, 0.7 + r * 0.3))
+                    alphaColor(if (crater) 0xaebccb else 0xe8eef6, min(1.0, 0.7 + r * 0.3))
                 }
             }
             drawTile(54) { x, y, r ->
                 val d = sqrt((x - 8.0) * (x - 8.0) + (y - 8.0) * (y - 8.0)) / 8.0
-                if (d > 1.0) transparent
-                else blendOverBlack(0xffffff, min(0.9, (1.0 - d) * (0.85 + r * 0.3)))
+                if (d > 1.0) alphaColor(0xffffff, 0.0)
+                else alphaColor(0xffffff, min(0.9, (1.0 - d) * (0.85 + r * 0.3)))
             }
 
             val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
