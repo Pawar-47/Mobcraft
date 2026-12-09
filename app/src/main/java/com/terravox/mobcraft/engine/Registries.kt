@@ -227,7 +227,7 @@ val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(48).also { arr ->
     def(BlockId.STONE, "Granite Stone", 2.2, "pickaxe", ToolTier.WOOD, ItemId.COBBLESTONE, 1, true, true, false, 2, 2, 2, placeable = ItemId.STONE_BLOCK)
     def(BlockId.DEEP_SLATE, "Basalt Slate", 3.4, "pickaxe", ToolTier.STONE, ItemId.DEEP_SLATE_BLOCK, 1, true, true, false, 3, 3, 3, placeable = ItemId.DEEP_SLATE_BLOCK)
     def(BlockId.DIRT, "Loam Soil", 0.65, "shovel", ToolTier.HAND, ItemId.DIRT_BLOCK, 1, true, true, false, 4, 4, 4, placeable = ItemId.DIRT_BLOCK)
-    def(BlockId.MEADOW_TURF, "Meadow Turf", 0.75, "shovel", ToolTier.HAND, ItemId.DIRT_BLOCK, 1, true, true, false, 5, 6, 4, tintGrass = true, placeable = ItemId.TURF_BLOCK)
+    def(BlockId.MEADOW_TURF, "Meadow Turf", 0.75, "shovel", ToolTier.HAND, ItemId.DIRT_BLOCK, 1, true, true, false, 5, 4, 4, tintGrass = true, placeable = ItemId.TURF_BLOCK)
     def(BlockId.DRY_SAND, "Dune Sand", 0.6, "shovel", ToolTier.HAND, ItemId.SAND_BLOCK, 1, true, true, false, 7, 7, 7, placeable = ItemId.SAND_BLOCK)
     def(BlockId.SANDSTONE, "Amber Sandstone", 1.8, "pickaxe", ToolTier.WOOD, ItemId.SANDSTONE_BLOCK, 1, true, true, false, 8, 9, 8, placeable = ItemId.SANDSTONE_BLOCK)
     def(BlockId.SNOWPACK, "Alpine Snowpack", 0.5, "shovel", ToolTier.HAND, ItemId.SNOW_BLOCK, 1, true, true, false, 10, 11, 4, placeable = ItemId.SNOW_BLOCK)

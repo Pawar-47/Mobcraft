@@ -339,6 +339,12 @@ object Atlas {
                 flat(shade(0xffffff, (0.96 + r * 0.04) * dither) and 0xFFFFFF)
             }
 
+            // 57: grass side overlay strip. Neutral grey like the turf tile so both take the
+            // biome tint identically — a baked green strip could never match the tinted top.
+            drawTile(57) { x, y, r ->
+                shade(0xc8d4c2, 0.85 + r * 0.22 + ((x xor y) and 1) * 0.06)
+            }
+
         painted = true
     }
 

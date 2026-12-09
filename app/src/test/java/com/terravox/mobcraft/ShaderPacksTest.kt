@@ -52,8 +52,9 @@ class ShaderPacksTest {
 
     @Test
     fun packsDifferFromEachOther() {
-        val a = ShaderPacks.gradeReference(ShaderPacks.LUMEN, 0.6f, 0.55f, 0.5f)
-        val b = ShaderPacks.gradeReference(ShaderPacks.AURORA, 0.6f, 0.55f, 0.5f)
+        // Neutral grey, so only the grading can introduce a colour cast
+        val a = ShaderPacks.gradeReference(ShaderPacks.LUMEN, 0.5f, 0.5f, 0.5f)
+        val b = ShaderPacks.gradeReference(ShaderPacks.AURORA, 0.5f, 0.5f, 0.5f)
         val delta = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
         assertTrue("Lumen (warm) and Aurora (cool) must look different", delta > 0.08f)
         // Warm pack pushes red above blue, cool pack the opposite

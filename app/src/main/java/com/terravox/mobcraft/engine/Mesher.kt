@@ -429,6 +429,38 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                             b.oIdx.add(baseVert + 1); b.oIdx.add(baseVert + 2); b.oIdx.add(baseVert + 3)
                             b.oIdx.add(baseVert + 1); b.oIdx.add(baseVert + 3); b.oIdx.add(baseVert)
                         }
+
+                        // Grass block sides: the upper strip is drawn as a tinted overlay with
+                        // the same biome colour as the top face. Without it the ground and the
+                        // block edges showed two different greens (a baked strip vs the tint).
+                        if (def.tintGrass && face.side == "side") {
+                            val stripUv = tileUvBounds(57)
+                            val su0 = stripUv[0]; val sv0 = stripUv[1]
+                            val su1 = stripUv[2]; val sv1 = stripUv[3]
+                            val stripBottom = 0.74
+                            val outX = dx * 0.004
+                            val outZ = dz * 0.004
+                            val gr = biome.grassTint[0].toDouble()
+                            val gg = biome.grassTint[1].toDouble()
+                            val gb = biome.grassTint[2].toDouble()
+                            val stripLight = face.shade * cellLight
+                            val stripBase = b.oPos.size / 3
+                            for (c in 0 until 4) {
+                                val (cx, cy, cz) = face.corners[c]
+                                val yy = if (cy == 1) 1.0 else stripBottom
+                                b.oPos.add((lx + cx).toFloat() + outX.toFloat())
+                                b.oPos.add((wy + yy).toFloat())
+                                b.oPos.add((lz + cz).toFloat() + outZ.toFloat())
+                                val (cu, cv) = face.uvs[c]
+                                b.oUv.add((if (cu == 0) su0 else su1).toFloat())
+                                b.oUv.add((if (cv == 0) sv0 else sv1).toFloat())
+                                b.oCol.add((gr * stripLight).toFloat())
+                                b.oCol.add((gg * stripLight).toFloat())
+                                b.oCol.add((gb * stripLight).toFloat())
+                            }
+                            b.oIdx.add(stripBase); b.oIdx.add(stripBase + 1); b.oIdx.add(stripBase + 2)
+                            b.oIdx.add(stripBase); b.oIdx.add(stripBase + 2); b.oIdx.add(stripBase + 3)
+                        }
                     }
                 }
             }

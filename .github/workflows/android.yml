@@ -49,11 +49,17 @@ jobs:
       - name: Show compile diagnostics on failure
         if: failure()
         run: |
-          gradle compileDebugUnitTestKotlin --console=plain 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' > /tmp/compile.log || true
-          echo "=== COMPILER ERRORS ==="
-          grep -E "^e: " /tmp/compile.log | head -40 || true
-          echo "=== TAIL OF COMPILER OUTPUT ==="
-          tail -30 /tmp/compile.log || true
+          gradle compileDebugKotlin compileDebugUnitTestKotlin --console=plain -Pkotlin.incremental=false 2>&1 \
+            | sed -e 's/\x1b\[[0-9;]*m//g' > /tmp/compile.log || true
+          # Surface the compiler errors as annotations: the job log tail alone is too short
+          grep -E "^e: " /tmp/compile.log | head -12 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          if ! grep -qE "^e: " /tmp/compile.log; then
+            tail -6 /tmp/compile.log | while IFS= read -r line; do
+              echo "::error::COMPILER TAIL: $line"
+            done
+          fi
 
       - name: Show unit test failures on failure
         if: failure()

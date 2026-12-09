@@ -93,8 +93,8 @@ class AtlasMappingTest {
     fun everySampledBlockTileIsPainted() {
         val canvas = IntArray(Atlas.SIZE * Atlas.SIZE)
         Atlas.paintCanvas(canvas)
-        // 1..47 = terrain/vegetation/water tiles, 55 = village light (emissive)
-        for (tile in (1..47) + 55) {
+        // 1..47 = terrain/vegetation/water tiles, 55 = village light, 57 = grass side overlay
+        for (tile in (1..47) + 55 + 57) {
             val avg = tileAverage(canvas, tile)
             val brightness = avg[0] + avg[1] + avg[2]
             assertTrue("tile $tile samples an unpainted (black) atlas region", brightness > 30)
