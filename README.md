@@ -7,7 +7,9 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 ## Minecraft-style gameplay & feel (original assets)
 - Voxel lighting: vertical sky light with depth falloff (dark caves) + radial lantern light,
   baked into mesher vertex colors; day/night cycle drives global brightness.
-- Sky: sun and moon billboards, rotating star field, drifting cloud layer.
+- Sky: sun and moon billboards, rotating star field, and a Vanilla-style flat cloud layer:
+  deterministic grid cells at a fixed altitude, hard-edged white squares drifting slowly
+  (0.9 blocks/s) in one direction, drawn in a single dynamic buffer.
 - Progressive block-crack overlay while mining (4 stages), wireframe target highlight.
 - Item drop entities: blocks broken and mobs killed drop spinning/bobbing mini-cubes with
   magnet pickup ("pop" SFX); falling sand & gravel with support checks.
@@ -17,9 +19,15 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
   mining speeds and durability; food items with hunger restore (berries, bread, raw meats...).
 - Minecraft third-person camera: exact first-person pitch/yaw, 4.0-block arm with wall clip
   (front camera looks back at the player); sprint FOV kick; walk bob.
-- Touch HUD: virtual thumbstick, drag-look, MINE (hold)/PLACE/JUMP/CRAFT/SNEAK/TALK, hotbar.
+- Touch controls follow Pocket Edition: visible virtual joystick (bottom-left), drag anywhere
+  else to look, TAP the world to act (talk to a settler, attack, place/use) and HOLD it to mine —
+  no separate MINE/PLACE buttons; round JUMP bottom-right (hold = jump, and ▲ = fly up in
+  creative) with a SNEAK toggle and a dedicated ▼ descend button while flying; INV opens the
+  inventory; camera view and graphics live in the pause settings.
 - Survival: health, hunger drain & regen, fall damage, red damage flash, death/respawn,
   27-slot inventory with slot swapping, crafting/smelting recipes, creative flight mode.
+- Settings panel: render distance (3-8 chunks), device tier, and an Enhanced shader preset
+  (ambient warmth, sky tone, clearer water) that switches at runtime without a restart.
 - Delta-only incremental persistence (block edits + player state) with checksum, auto-save.
 - Procedural synthesized SFX (footsteps, mining, breaking, placing, crafting, pickup pop).
 

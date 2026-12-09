@@ -73,6 +73,8 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private var hotbarSlots: Array<ItemSlotView?> = arrayOfNulls(9)
     private var sneakButton: Button? = null
     private var talkButton: Button? = null
+    private var jumpButton: Button? = null
+    private var flyDownButton: Button? = null
     private var cameraButton: Button? = null
     private var fpsText: TextView? = null
     private var titleStatus: TextView? = null
@@ -497,7 +499,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             )
         }
         val craftBtn = Button(this).apply {
-            text = "CRAFT"
+            text = "INV"
             textSize = 11f
             setOnClickListener { openCraft(true) }
         }
@@ -611,6 +613,31 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         card.addView(
             shaderToggle,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) },
+        )
+
+        // Camera view toggle lives here (Pocket Edition keeps it in settings, not on the HUD)
+        val viewToggle = Button(this).apply {
+            textSize = 11f
+            isAllCaps = false
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            setTextColor(Color.parseColor("#94a3b8"))
+            setOnClickListener {
+                game.postAction { game.cycleCameraMode() }
+                text = when (game.cameraMode) {
+                    CameraMode.FIRST_PERSON -> "View: First person"
+                    CameraMode.THIRD_BACK -> "View: Third person (back)"
+                    CameraMode.THIRD_FRONT -> "View: Third person (front)"
+                }
+            }
+            text = when (game.cameraMode) {
+                CameraMode.FIRST_PERSON -> "View: First person"
+                CameraMode.THIRD_BACK -> "View: Third person (back)"
+                CameraMode.THIRD_FRONT -> "View: Third person (front)"
+            }
+        }
+        card.addView(
+            viewToggle,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) },
         )
 
         card.addView(
@@ -758,43 +785,65 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     }
 
     /**
-     * Full-screen multi-touch layer BELOW the HUD: action buttons as children, and all
-     * unhandled touches routed to the virtual thumbstick (bottom-left) or drag-look.
+     * Pocket Edition control layer:
+     * - visible virtual joystick bottom-left (drag it to move),
+     * - drag anywhere else to look around,
+     * - TAP the world to act (talk / attack / place) and HOLD it to mine — Bedrock has no
+     *   separate MINE/PLACE buttons,
+     * - round JUMP bottom-right (hold = jump / fly up), SNEAK toggle beside it, and a
+     *   dedicated ▼ button while flying in creative to descend.
      */
     private inner class TouchOverlay(context: Context) : FrameLayout(context) {
         private var stickPointer = -1
         private var stickOriginX = 0f
         private var stickOriginY = 0f
+        private var stickDx = 0f
+        private var stickDy = 0f
         private var lookPointer = -1
         private var lookX = 0f
         private var lookY = 0f
+        private var lookDownAt = 0L
+        private var lookMoved = 0f
+        private var lookMined = false
+
+        private val longPressMine = Runnable {
+            if (lookPointer != -1 && !lookMined && lookMoved < dp(10)) {
+                lookMined = true
+                game.postAction { game.setTouchMine(true) }
+            }
+        }
+
+        private val padFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = 0x33E2E8F0
+        }
+        private val padRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+            color = 0x66E2E8F0
+        }
+        private val padKnob = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = 0xB3F8FAFC.toInt()
+        }
 
         init {
-            // Sneak / descend: held, so releasing stops the descent exactly where you want it
+            // Sneak toggle (Pocket Edition keeps sneak as a toggle button)
             val sneak = Button(context).apply {
                 text = "SNEAK"
-                textSize = 10f
+                textSize = 9f
                 isAllCaps = false
-                setOnTouchListener { v, event ->
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            v.setBackgroundColor(Color.parseColor("#b45309"))
-                            game.postAction { game.setCrouchHeld(true) }
-                            true
-                        }
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            v.setBackgroundColor(Color.parseColor("#1e293b"))
-                            game.postAction { game.setCrouchHeld(false) }
-                            true
-                        }
-                        else -> true
-                    }
+                setBackgroundColor(Color.parseColor("#1e293b"))
+                setTextColor(Color.WHITE)
+                setOnClickListener {
+                    val next = !game.isCrouching
+                    game.postAction { game.setCrouch(next) }
+                    setBackgroundColor(if (next) Color.parseColor("#b45309") else Color.parseColor("#1e293b"))
                 }
             }
             sneakButton = sneak
-            // Action cluster
-            val cluster = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            val colA = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+            // Context-sensitive interact (talks to the settler under the crosshair)
             val talk = Button(context).apply {
                 text = "TALK"
                 textSize = 10f
@@ -805,57 +854,40 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 setOnClickListener { game.postAction { game.triggerInteract() } }
             }
             talkButton = talk
-            colA.addView(talk, LinearLayout.LayoutParams(dp(52), dp(44)))
-            val mine = Button(context).apply {
-                text = "MINE"
-                textSize = 10f
+
+            // Dedicated descend button, shown only while flying (creative)
+            val flyDown = Button(context).apply {
+                text = "▼"
+                textSize = 18f
                 isAllCaps = false
-                setBackgroundColor(Color.parseColor("#7f1d1d"))
+                setBackgroundColor(Color.parseColor("#0c4a6e"))
                 setTextColor(Color.WHITE)
-                setOnTouchListener { _, event ->
+                visibility = View.GONE
+                setOnTouchListener { v, event ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            game.postAction { game.setTouchMine(true) }; true
+                            v.setBackgroundColor(Color.parseColor("#1d7ab8"))
+                            game.postAction { game.setFlyDownHeld(true) }
+                            true
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            game.postAction { game.setTouchMine(false) }; true
+                            v.setBackgroundColor(Color.parseColor("#0c4a6e"))
+                            game.postAction { game.setFlyDownHeld(false) }
+                            true
                         }
                         else -> true
                     }
                 }
             }
-            colA.addView(mine, LinearLayout.LayoutParams(dp(52), dp(52)).apply { topMargin = dp(10) })
-            val place = Button(context).apply {
-                text = "PLACE"
-                textSize = 10f
-                isAllCaps = false
-                setBackgroundColor(Color.parseColor("#14532d"))
-                setTextColor(Color.WHITE)
-                setOnClickListener { game.postAction { game.triggerPlaceAction() } }
-            }
-            colA.addView(place, LinearLayout.LayoutParams(dp(52), dp(52)).apply { topMargin = dp(10) })
-            val colB = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            val cam = Button(context).apply {
-                text = "1P"
-                textSize = 10f
-                isAllCaps = false
-                setOnClickListener { game.postAction { game.cycleCameraMode() } }
-            }
-            colB.addView(cam, LinearLayout.LayoutParams(dp(52), dp(40)))
-            val craft = Button(context).apply {
-                text = "CRAFT"
-                textSize = 10f
-                isAllCaps = false
-                setOnClickListener { openCraft(true) }
-            }
-            colB.addView(craft, LinearLayout.LayoutParams(dp(52), dp(48)).apply { topMargin = dp(10) })
+            flyDownButton = flyDown
+
+            // Round jump button: hold to jump, hold to fly up
             val jump = Button(context).apply {
                 text = "JUMP"
-                textSize = 11f
+                textSize = 12f
                 isAllCaps = false
                 setBackgroundColor(Color.parseColor("#0c4a6e"))
                 setTextColor(Color.WHITE)
-                // Hold to jump / hold to fly up; releasing stops the climb immediately.
                 setOnTouchListener { v, event ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
@@ -872,31 +904,50 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                     }
                 }
             }
-            colB.addView(jump, LinearLayout.LayoutParams(dp(56), dp(56)).apply { topMargin = dp(10) })
-            cluster.addView(colA)
-            cluster.addView(colB, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) })
+            jumpButton = jump
 
+            val cluster = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            }
+            cluster.addView(talk, LinearLayout.LayoutParams(dp(64), dp(40)))
+            cluster.addView(
+                sneak,
+                LinearLayout.LayoutParams(dp(64), dp(40)).apply { topMargin = dp(6) },
+            )
+            cluster.addView(
+                flyDown,
+                LinearLayout.LayoutParams(dp(64), dp(48)).apply { topMargin = dp(6) },
+            )
+            cluster.addView(
+                jump,
+                LinearLayout.LayoutParams(dp(72), dp(72)).apply { topMargin = dp(8) },
+            )
             val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             params.gravity = Gravity.END or Gravity.BOTTOM
-            params.marginEnd = dp(16)
-            params.bottomMargin = dp(60)
+            params.marginEnd = dp(14)
+            params.bottomMargin = dp(64)
             addView(cluster, params)
+        }
 
-            val sneakParams = FrameLayout.LayoutParams(dp(56), dp(44))
-            sneakParams.gravity = Gravity.START or Gravity.BOTTOM
-            sneakParams.marginStart = dp(120)
-            sneakParams.bottomMargin = dp(68)
-            addView(sneak, sneakParams)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (screen != "playing") return
+            val cx = dp(84).toFloat()
+            val cy = (height - dp(84)).toFloat()
+            val r = dp(56).toFloat()
+            canvas.drawCircle(cx, cy, r, padFill)
+            canvas.drawCircle(cx, cy, r, padRing)
+            val knobR = dp(24).toFloat()
+            canvas.drawCircle(cx + stickDx * (r - knobR), cy + stickDy * (r - knobR), knobR, padKnob)
         }
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (screen != "playing" || paused || showCraft || activeSettler != null) return false
-            val w = width
-            val h = height
-            val stickCx = dp(80)
-            val stickCy = h - dp(80)
-            val stickR = dp(56)
+            val stickCx = dp(84).toFloat()
+            val stickCy = (height - dp(84)).toFloat()
+            val stickR = dp(66).toFloat()
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     val idx = event.actionIndex
@@ -906,11 +957,18 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                         stickPointer = event.getPointerId(idx)
                         stickOriginX = x
                         stickOriginY = y
+                        stickDx = 0f
+                        stickDy = 0f
                     } else if (lookPointer == -1) {
                         lookPointer = event.getPointerId(idx)
                         lookX = x
                         lookY = y
+                        lookDownAt = System.currentTimeMillis()
+                        lookMoved = 0f
+                        lookMined = false
+                        postDelayed(longPressMine, 220)
                     }
+                    invalidate()
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -924,10 +982,15 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                             val clamped = if (dist > maxR) maxR / dist else 1f
                             val nx = dx * clamped / maxR
                             val ny = dy * clamped / maxR
+                            stickDx = nx
+                            stickDy = ny
                             game.setTouchMove(nx.toDouble(), ny.toDouble())
+                            invalidate()
                         } else if (id == lookPointer) {
                             val dx = event.getX(i) - lookX
                             val dy = event.getY(i) - lookY
+                            lookMoved += hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                            if (lookMoved > dp(10)) removeCallbacks(longPressMine)
                             lookX = event.getX(i)
                             lookY = event.getY(i)
                             game.postAction { game.addTouchLook(dx.toDouble(), dy.toDouble()) }
@@ -940,14 +1003,32 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                     val id = event.getPointerId(idx)
                     if (id == stickPointer) {
                         stickPointer = -1
+                        stickDx = 0f
+                        stickDy = 0f
                         game.setTouchMove(0.0, 0.0)
+                        invalidate()
                     } else if (id == lookPointer) {
+                        removeCallbacks(longPressMine)
                         lookPointer = -1
+                        val wasMining = lookMined
+                        game.postAction { game.setTouchMine(false) }
+                        // A quick tap without dragging acts; holding mined instead (Bedrock)
+                        if (event.actionMasked != MotionEvent.ACTION_CANCEL && !wasMining &&
+                            lookMoved < dp(10) && System.currentTimeMillis() - lookDownAt < 250
+                        ) {
+                            game.tapAction()
+                        }
+                        lookMined = false
                     }
                     if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                         stickPointer = -1
                         lookPointer = -1
+                        stickDx = 0f
+                        stickDy = 0f
+                        removeCallbacks(longPressMine)
                         game.setTouchMove(0.0, 0.0)
+                        game.postAction { game.setTouchMine(false) }
+                        invalidate()
                     }
                     return true
                 }
@@ -1397,6 +1478,9 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 CameraMode.THIRD_BACK -> "3P-B"
                 CameraMode.THIRD_FRONT -> "3P-F"
             }
+            // Pocket Edition: JUMP becomes the fly-up control while flying; ▼ descends
+            jumpButton?.text = if (game.isCreative()) "▲" else "JUMP"
+            flyDownButton?.visibility = if (game.isCreative()) View.VISIBLE else View.GONE
             sneakButton?.setBackgroundColor(if (hud.crouching) Color.parseColor("#b45309") else Color.parseColor("#1e293b"))
             if (hud.isDead) {
                 deathLayer?.visibility = View.VISIBLE

@@ -149,6 +149,9 @@ class VoxelGame(
     /** Held state of the JUMP control: sustained ascent in creative flight. */
     @Volatile
     private var touchJumpHeld = false
+    /** Held state of the dedicated fly-down control (creative flight). */
+    @Volatile
+    private var touchFlyDown = false
     private var stepDist = 0.0
     private var walkBobPhase = 0.0
     private var currentEyeHeight = STAND_EYE_HEIGHT
@@ -547,6 +550,16 @@ class VoxelGame(
         touchMoveY = y
     }
 
+    /** Current virtual-stick vector (x = strafe, y = forward), for the on-screen pad. */
+    fun stickVector(): DoubleArray = doubleArrayOf(touchMoveX, touchMoveY)
+
+    fun isCreative(): Boolean = mode == GameMode.CREATIVE
+
+    /** Held DOWN control in creative flight (dedicated descend button, Pocket Edition style). */
+    fun setFlyDownHeld(held: Boolean) {
+        touchFlyDown = held
+    }
+
     fun addTouchLook(dx: Double, dy: Double) {
         yaw -= dx * 0.0055
         pitch = MathUtils.clamp(pitch - dy * 0.0055, -1.52, 1.52)
@@ -573,6 +586,22 @@ class VoxelGame(
         }
         touchMineHeld = held
         if (!held) miningProgress = 0.0
+    }
+
+    /**
+     * Pocket Edition tap on the world: context-sensitive action — talk to the settler you look
+     * at, attack a mob in the crosshair, otherwise place/use the held block or item.
+     */
+    fun tapAction() {
+        postAction {
+            if (!playActive || paused || isDead) return@postAction
+            if (currentSettlerTarget != null) {
+                triggerInteract()
+                return@postAction
+            }
+            if (tryPrimaryAttack()) return@postAction
+            tryPlaceOrUse()
+        }
     }
 
     fun triggerPlaceAction() {
@@ -1105,8 +1134,8 @@ class VoxelGame(
             // the ascend control stops the climb immediately (the old code only reacted to a
             // jump press and left the player climbing with no way to stop).
             val vertical = when {
-                touchJumpHeld && !touchCrouch -> FLY_SPEED
-                touchCrouch -> -FLY_SPEED
+                touchJumpHeld && !touchFlyDown -> FLY_SPEED
+                touchFlyDown && !touchJumpHeld -> -FLY_SPEED
                 else -> 0.0
             }
             velY = vertical
