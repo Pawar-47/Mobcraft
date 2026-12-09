@@ -669,6 +669,8 @@ class GLRenderer(
         GL.glUniform2f(tUuvOffset, 0f, 0f)
         GL.glDepthMask(false)
         GL.glDisable(GL.GL_CULL_FACE)
+        // Sun/moon/cloud tiles are translucent: blending must be on for the sky pass
+        GL.glEnable(GL.GL_BLEND)
 
         // Stars rotate with the sun around the Z axis
         GL.glUseProgram(lineProgram)
