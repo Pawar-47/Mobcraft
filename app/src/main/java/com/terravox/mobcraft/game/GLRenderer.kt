@@ -777,6 +777,18 @@ class GLRenderer(
             val dist = 170.0
             val sunAlpha = MathUtils.clamp(sunY * 3.0 + 0.4, 0.0, 1.0).toFloat()
             if (sunAlpha > 0.01) {
+                // Shader packs with a sun halo draw a larger, faint disc behind the sun
+                val pack = game.shaderPack()
+                if (pack.sunGlow > 0.02f) {
+                    billboardMatrix(
+                        modelMat,
+                        game.camX + sunX * dist,
+                        game.camY + sunY * dist,
+                        game.camZ + 0.15 * dist,
+                        26.0 * (1.0 + 1.8 * pack.sunGlow.toDouble()),
+                    )
+                    drawSkyQuad(sunQuadVbo, modelMat, sunAlpha * 0.28f * pack.sunGlow, 1.05f)
+                }
                 billboardMatrix(modelMat, game.camX + sunX * dist, game.camY + sunY * dist, game.camZ + 0.15 * dist, 26.0)
                 drawSkyQuad(sunQuadVbo, modelMat, sunAlpha, 1f)
             }
