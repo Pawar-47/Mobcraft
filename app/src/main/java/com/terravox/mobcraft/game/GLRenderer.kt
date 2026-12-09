@@ -346,6 +346,7 @@ class GLRenderer(
     private var sunQuadVbo = 0
     private var moonQuadVbo = 0
     private var cloudQuadVbo = 0
+    private var cloudQuadIbo = 0
     private var crackCubeVbo = 0
     private var crackCubeIbo = 0
     private var starVbo = 0
@@ -379,15 +380,43 @@ class GLRenderer(
     private fun createSkyAndOverlayGeometry() {
         val sun = makeQuadTile(52)
         val moon = makeQuadTile(53)
-        val cloud = makeQuadTile(54)
-        val ids = IntArray(3)
-        GL.glGenBuffers(3, ids, 0)
+        val ids = IntArray(2)
+        GL.glGenBuffers(2, ids, 0)
         sunQuadVbo = ids[0]
         moonQuadVbo = ids[1]
-        cloudQuadVbo = ids[2]
-        for ((vbo, data) in listOf(Pair(sunQuadVbo, sun), Pair(moonQuadVbo, moon), Pair(cloudQuadVbo, cloud))) {
+        for ((vbo, data) in listOf(Pair(sunQuadVbo, sun), Pair(moonQuadVbo, moon))) {
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
             GL.glBufferData(GL.GL_ARRAY_BUFFER, data.size * 4, floatBuffer(data), GL.GL_STATIC_DRAW)
+        }
+
+        // Flat, double-sided cloud quad: two triangles in the XZ plane, one world unit across
+        // (scaled per cloud cell), with the white cloud tile's UVs.
+        run {
+            val uv = tileUv(54)
+            val u0 = uv[0].toFloat(); val v0 = uv[1].toFloat(); val u1 = uv[2].toFloat(); val v1 = uv[3].toFloat()
+            val xs = floatArrayOf(0f, 1f, 1f, 0f)
+            val zs = floatArrayOf(0f, 0f, 1f, 1f)
+            val us = floatArrayOf(u0, u1, u1, u0)
+            val vs = floatArrayOf(v0, v0, v1, v1)
+            val order = intArrayOf(0, 1, 2, 0, 2, 3)
+            val verts = FloatArray(4 * 8)
+            for (c in 0 until 4) {
+                verts[c * 8] = xs[c]
+                verts[c * 8 + 1] = 0f
+                verts[c * 8 + 2] = zs[c]
+                verts[c * 8 + 3] = us[c]
+                verts[c * 8 + 4] = vs[c]
+                verts[c * 8 + 5] = 1f; verts[c * 8 + 6] = 1f; verts[c * 8 + 7] = 1f
+            }
+            val indices = IntArray(6) { order[it] }
+            val cids = IntArray(2)
+            GL.glGenBuffers(2, cids, 0)
+            cloudQuadVbo = cids[0]
+            cloudQuadIbo = cids[1]
+            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
+            GL.glBufferData(GL.GL_ARRAY_BUFFER, verts.size * 4, floatBuffer(verts), GL.GL_STATIC_DRAW)
+            GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, cloudQuadIbo)
+            GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER, indices.size * 4, intBuffer(indices), GL.GL_STATIC_DRAW)
         }
 
         // Crack overlay cube (24 verts with crack-tile UVs, 36 indices)
@@ -696,26 +725,45 @@ class GLRenderer(
             }
         }
 
-        // Drifting clouds (deterministic puff grid, Minecraft-style flat layer at y=96)
-        val cloudLight = (0.45 + daylight * 0.65).toFloat()
-        run {
-            val cell = 96.0
-            val wind = (game.timeOfDay * 2400.0) % cell
-            val camCellX = Math.floor((game.camX - wind) / cell).toInt()
-            val camCellZ = Math.floor(game.camZ / cell).toInt()
-            for (dz in -3..3) {
-                for (dx in -3..3) {
-                    val cx0 = camCellX + dx
-                    val cz0 = camCellZ + dz
-                    val h = (cx0 * 73856093) xor (cz0 * 19349663)
-                    if ((h shr 5) and 3 == 0) continue
-                    val px = cx0 * cell + (h and 63) + wind
-                    val pz = cz0 * cell + ((h shr 8) and 63)
-                    val size = 40.0 + ((h shr 12) and 31)
-                    Mat4.composeTrs(modelMat, px, 96.0, pz, 0.0, 0.0, size, size, size)
-                    drawSkyQuad(cloudQuadVbo, modelMat, 0.7f, cloudLight)
-                }
+        // Vanilla-style clouds: a flat layer of square blocks, slowly drifting, drawn with
+        // depth writes off so terrain always wins. The previous billboard-puff implementation
+        // (deformed, fast, black squares) is gone.
+        val cloudList = ArrayList<DoubleArray>(1200)
+        CloudField.collect(game.camX, game.camZ, game.cloudTime, cloudList)
+        if (cloudList.isNotEmpty()) {
+            GL.glUseProgram(terrainProgram)
+            GL.glActiveTexture(GL.GL_TEXTURE0)
+            GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
+            GL.glUniform1i(tUtex, 0)
+            GL.glUniform3f(tUfogColor, game.fogR, game.fogG, game.fogB)
+            GL.glUniform2f(tUfogRange, 9000f, 9500f)
+            GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
+            val cloudLight = (0.82f + daylight.toFloat() * 0.25f)
+            GL.glUniform3f(tUlightMul, cloudLight, cloudLight, cloudLight)
+            GL.glUniform1f(tUalpha, if (game.enhancedShaders) 0.92f else 0.86f)
+            GL.glUniform2f(tUuvOffset, 0f, 0f)
+            GL.glEnable(GL.GL_BLEND)
+            GL.glDepthMask(false)
+            // Flat quads must be visible from both sides
+            GL.glDisable(GL.GL_CULL_FACE)
+            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
+            GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, cloudQuadIbo)
+            GL.glEnableVertexAttribArray(tApos)
+            GL.glEnableVertexAttribArray(tAuv)
+            GL.glEnableVertexAttribArray(tAcol)
+            GL.glVertexAttribPointer(tApos, 3, GL.GL_FLOAT, false, 32, 0)
+            GL.glVertexAttribPointer(tAuv, 2, GL.GL_FLOAT, false, 32, 12)
+            GL.glVertexAttribPointer(tAcol, 3, GL.GL_FLOAT, false, 32, 20)
+            for (c in cloudList) {
+                Mat4.composeTs(modelMat, c[0], CloudField.ALTITUDE, c[1], 1.0)
+                Mat4.multiply(tmpMat, vpMat, modelMat)
+                GL.glUniformMatrix4fv(tUvp, 1, false, tmpMat.m, 0)
+                GL.glDrawElements(GL.GL_TRIANGLES, 6, GL.GL_UNSIGNED_INT, 0)
             }
+            GL.glDisableVertexAttribArray(tApos)
+            GL.glDisableVertexAttribArray(tAuv)
+            GL.glDisableVertexAttribArray(tAcol)
+            GL.glEnable(GL.GL_CULL_FACE)
         }
         GL.glDepthMask(true)
         GL.glEnable(GL.GL_CULL_FACE)
@@ -868,7 +916,7 @@ class GLRenderer(
         GL.glUniform2f(tUfogRange, game.fogNear, game.fogFar)
         GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
         GL.glUniform3f(tUlightMul, game.lightMul, game.lightMul, game.lightMul)
-        GL.glUniform1f(tUalpha, 0.76f)
+        GL.glUniform1f(tUalpha, game.waterAlpha())
         GL.glUniform2f(tUuvOffset, 0f, 0f)
         GL.glEnable(GL.GL_BLEND)
         GL.glDepthMask(false)

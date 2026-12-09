@@ -44,6 +44,8 @@ object BlockId {
     const val VILLAGE_PATH = 37
     const val THATCH_ROOF = 38
     const val GRAIN_CROP = 39
+    /** Vanilla-style village light source (replaces the out-of-place sea lantern). */
+    const val LIGHT_BLOCK = 40
 }
 
 object ToolTier {
@@ -105,6 +107,7 @@ object ItemId {
     const val RAW_BEEF = 115
     const val PORKCHOP = 116
     const val RAW_CHICKEN = 117
+    const val LIGHT_BLOCK = 118
 
     // Tools
     const val WOOD_PICKAXE = 200
@@ -259,6 +262,7 @@ val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(48).also { arr ->
     def(BlockId.VILLAGE_PATH, "Settlement Paver", 1.1, "shovel", ToolTier.HAND, ItemId.VILLAGE_PATH_BLOCK, 1, true, true, false, 45, 4, 4, placeable = ItemId.VILLAGE_PATH_BLOCK)
     def(BlockId.THATCH_ROOF, "Woven Shingle Roof", 0.9, "axe", ToolTier.HAND, ItemId.THATCH_ROOF_BLOCK, 1, true, true, false, 46, 46, 30, placeable = ItemId.THATCH_ROOF_BLOCK)
     def(BlockId.GRAIN_CROP, "Golden Grain", 0.25, "any", ToolTier.HAND, ItemId.GRAIN_BUNDLE, 2, false, false, false, 47, 47, 47)
+    def(BlockId.LIGHT_BLOCK, "Village Light", 0.35, "any", ToolTier.HAND, ItemId.LIGHT_BLOCK, 1, true, false, false, 55, 55, 55, emissive = true, placeable = ItemId.LIGHT_BLOCK)
 }
 
 fun blockDef(id: Int): BlockDef? = if (id in BLOCK_REGISTRY.indices) BLOCK_REGISTRY[id] else null
@@ -309,6 +313,7 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls<ItemDef?>(256).also { arr ->
     def(ItemId.SMELTER_BLOCK, "Ore Smelter", "block", 16, 0x696e75, 44, BlockId.SMELTER)
     def(ItemId.VILLAGE_PATH_BLOCK, "Settlement Paver", "block", 64, 0x9e8f75, 45, BlockId.VILLAGE_PATH)
     def(ItemId.THATCH_ROOF_BLOCK, "Woven Shingles", "block", 64, 0xc99448, 46, BlockId.THATCH_ROOF)
+    def(ItemId.LIGHT_BLOCK, "Village Light", "block", 64, 0xffe9a8, 55, BlockId.LIGHT_BLOCK)
 
     res(ItemId.COAL, "Coal", 64, 0x24262b)
     res(ItemId.COPPER_CHUNK, "Raw Copper", 64, 0xd47448)
@@ -410,4 +415,5 @@ val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
     CraftingRecipe("aether_lantern", ItemId.AETHER_LANTERN, 2, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 1), Ingredient(ItemId.PLANKS, 2))),
     CraftingRecipe("thatch_roof", ItemId.THATCH_ROOF_BLOCK, 4, listOf(Ingredient(ItemId.GRAIN_BUNDLE, 2), Ingredient(ItemId.PLANKS, 2))),
     CraftingRecipe("ruin_brick", ItemId.RUIN_BRICK, 4, listOf(Ingredient(ItemId.COBBLESTONE, 4))),
+    CraftingRecipe("village_light", ItemId.LIGHT_BLOCK, 2, listOf(Ingredient(ItemId.IRON_INGOT, 1), Ingredient(ItemId.COAL, 1))),
 )

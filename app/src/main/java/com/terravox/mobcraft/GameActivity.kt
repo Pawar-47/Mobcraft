@@ -595,6 +595,24 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             },
         )
 
+        // ---- Compact graphics settings: shader preset, render distance, device tier
+        val shaderToggle = Button(this).apply {
+            textSize = 11f
+            isAllCaps = false
+            setOnClickListener {
+                val next = !game.enhancedShaders
+                game.postAction { game.setEnhancedShaders(next) }
+                text = "Enhanced shader: ${if (next) "ON" else "OFF"}"
+                setBackgroundColor(if (next) Color.parseColor("#0ea5e9") else Color.parseColor("#1e293b"))
+                setTextColor(if (next) Color.BLACK else Color.parseColor("#94a3b8"))
+            }
+            text = "Enhanced shader: ${if (game.enhancedShaders) "ON" else "OFF"}"
+        }
+        card.addView(
+            shaderToggle,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) },
+        )
+
         card.addView(
             TextView(this).apply {
                 text = "GRAPHICS & FPS TARGET TIER"
@@ -704,9 +722,12 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) },
         )
 
+        // Scrollable so the compact settings panel fits small screens
+        val scroller = ScrollView(this).apply { isVerticalScrollBarEnabled = true }
+        scroller.addView(card)
         layer.addView(
-            card,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+            scroller,
+            FrameLayout.LayoutParams(dp(340), dp(460), Gravity.CENTER),
         )
         layer.visibility = View.GONE
         pauseLayer = layer
@@ -749,15 +770,25 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         private var lookY = 0f
 
         init {
-            // Sneak toggle
+            // Sneak / descend: held, so releasing stops the descent exactly where you want it
             val sneak = Button(context).apply {
                 text = "SNEAK"
                 textSize = 10f
                 isAllCaps = false
-                setOnClickListener {
-                    val next = !game.isCrouching
-                    game.postAction { game.setCrouch(next) }
-                    setBackgroundColor(if (next) Color.parseColor("#b45309") else Color.parseColor("#1e293b"))
+                setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            v.setBackgroundColor(Color.parseColor("#b45309"))
+                            game.postAction { game.setCrouchHeld(true) }
+                            true
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            v.setBackgroundColor(Color.parseColor("#1e293b"))
+                            game.postAction { game.setCrouchHeld(false) }
+                            true
+                        }
+                        else -> true
+                    }
                 }
             }
             sneakButton = sneak
@@ -824,7 +855,22 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 isAllCaps = false
                 setBackgroundColor(Color.parseColor("#0c4a6e"))
                 setTextColor(Color.WHITE)
-                setOnClickListener { game.postAction { game.triggerTouchJump() } }
+                // Hold to jump / hold to fly up; releasing stops the climb immediately.
+                setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            v.setBackgroundColor(Color.parseColor("#1d7ab8"))
+                            game.postAction { game.triggerTouchJump() }
+                            true
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            v.setBackgroundColor(Color.parseColor("#0c4a6e"))
+                            game.postAction { game.releaseTouchJump() }
+                            true
+                        }
+                        else -> true
+                    }
+                }
             }
             colB.addView(jump, LinearLayout.LayoutParams(dp(56), dp(56)).apply { topMargin = dp(10) })
             cluster.addView(colA)
@@ -1107,19 +1153,58 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
         }
         val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         if (game.mode == GameMode.CREATIVE) {
-            for (id in ITEM_REGISTRY.indices) {
-                val def = ITEM_REGISTRY[id] ?: continue
-                val b = Button(this).apply {
-                    textSize = 10f
-                    isAllCaps = false
-                    text = "${def.name}${if (def.maxStack > 1) " ×16" else ""}"
-                    setOnClickListener {
-                        game.postAction { game.giveItem(def.id, if (def.maxStack > 1) 16 else 1) }
+            // Vanilla-style creative build menu: items grouped into familiar categories, each
+            // entry drawn with its real block/item icon in a slot frame (tap the slot to add).
+            val categories = listOf(
+                "building" to "BUILDING BLOCKS",
+                "resource" to "ORES & MATERIALS",
+                "tool" to "TOOLS",
+                "food" to "FOOD",
+            )
+            for ((cat, title) in categories) {
+                val entries = ITEM_REGISTRY.filterNotNull().filter { it.category == cat }
+                if (entries.isEmpty()) continue
+                listCol.addView(
+                    TextView(this).apply {
+                        text = title
+                        setTextColor(Color.parseColor("#fcd34d"))
+                        textSize = 9f
+                        setPadding(dp(2), dp(6), dp(2), dp(3))
+                    },
+                )
+                var rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                var inRow = 0
+                for (def in entries) {
+                    val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    val icon = ItemSlotView(this)
+                    val grantCount = if (def.maxStack > 1) 16 else 1
+                    icon.bind(InventorySlot(def.id, grantCount, -1), 0, 0)
+                    icon.setOnClickListener {
+                        game.postAction { game.giveItem(def.id, grantCount) }
                         sfx.playCraft()
                         ui.postDelayed({ refreshSlots() }, 50)
                     }
+                    cell.addView(icon, LinearLayout.LayoutParams(dp(38), dp(38)))
+                    cell.addView(
+                        TextView(this).apply {
+                            text = def.name
+                            setTextColor(Color.parseColor("#cbd5e1"))
+                            textSize = 7f
+                            gravity = Gravity.CENTER
+                            maxLines = 1
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                        },
+                        LinearLayout.LayoutParams(dp(38), ViewGroup.LayoutParams.WRAP_CONTENT),
+                    )
+                    rowLayout.addView(cell, LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(2) })
+                    inRow++
+                    if (inRow == 5) {
+                        listCol.addView(rowLayout)
+                        rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                        inRow = 0
+                    }
                 }
-                listCol.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(2) })
+                if (inRow > 0) listCol.addView(rowLayout)
             }
         } else {
             val hasBench = game.mode == GameMode.CREATIVE || game.countOf(ItemId.CRAFT_BENCH) > 0 || game.hasNearbyBlock(BlockId.CRAFT_BENCH, 6)

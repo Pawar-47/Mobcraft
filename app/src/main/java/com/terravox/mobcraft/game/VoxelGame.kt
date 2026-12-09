@@ -146,6 +146,9 @@ class VoxelGame(
     private var onGround = false
     private var coyoteTimer = 0.0
     private var jumpBuffer = 0.0
+    /** Held state of the JUMP control: sustained ascent in creative flight. */
+    @Volatile
+    private var touchJumpHeld = false
     private var stepDist = 0.0
     private var walkBobPhase = 0.0
     private var currentEyeHeight = STAND_EYE_HEIGHT
@@ -251,6 +254,14 @@ class VoxelGame(
         const val SPRINT_FOV = 77.0
         const val STAND_EYE_HEIGHT = 1.62
         const val CROUCH_EYE_HEIGHT = 1.28
+
+        /** Creative-mode flight speed (blocks/second), vanilla-ish. */
+        const val FLY_SPEED = 7.5
+
+        /** Vanilla walking camera bob: 1.4 blocks per cycle, 0.05 blocks of eye sway. */
+        const val BOB_CYCLE_BLOCKS = 1.4
+        const val BOB_HEIGHT = 0.05
+        const val BOB_SWAY = 0.028
     }
 
     init {
@@ -408,6 +419,25 @@ class VoxelGame(
         updateFog()
     }
 
+    /**
+     * Enhanced visual preset (toggleable at runtime, no restart): extra ambient warmth, a
+     * brighter sky gradient and more translucent, saturated water. Vanilla preset = 0.
+     */
+    @Volatile
+    var enhancedShaders = false
+        private set
+
+    fun setEnhancedShaders(on: Boolean) {
+        enhancedShaders = on
+    }
+
+    /** Water opacity for the current preset. */
+    fun waterAlpha(): Float = if (enhancedShaders) 0.68f else 0.76f
+
+    /** Elapsed game time driving the (slow) cloud drift. */
+    var cloudTime = 0.0
+        private set
+
     private fun updateFog() {
         if (!isUnderwaterNow) {
             // Haze starts only past ~72% of the loaded radius so the world stays sharp
@@ -524,6 +554,17 @@ class VoxelGame(
 
     fun triggerTouchJump() {
         jumpBuffer = 0.14
+        touchJumpHeld = true
+    }
+
+    /** Called when the JUMP control is released: stops creative ascent immediately. */
+    fun releaseTouchJump() {
+        touchJumpHeld = false
+    }
+
+    /** Hold-to-sneak / hold-to-descend (used by the held SNEAK control). */
+    fun setCrouchHeld(held: Boolean) {
+        touchCrouch = held
     }
 
     fun setTouchMine(held: Boolean) {
@@ -1060,11 +1101,15 @@ class VoxelGame(
         if (onGround) coyoteTimer = 0.1 else coyoteTimer -= dt
 
         if (mode == GameMode.CREATIVE) {
-            if (jumpBuffer > 0) {
-                velY = 6.5
-            } else if (isCrouching) {
-                velY = -6.5
+            // Sustained flight: vertical speed follows the held input every frame, so releasing
+            // the ascend control stops the climb immediately (the old code only reacted to a
+            // jump press and left the player climbing with no way to stop).
+            val vertical = when {
+                touchJumpHeld && !touchCrouch -> FLY_SPEED
+                touchCrouch -> -FLY_SPEED
+                else -> 0.0
             }
+            velY = vertical
         } else if (inWater) {
             velY -= 6.5 * dt
             if (jumpBuffer > 0) {
@@ -1174,8 +1219,9 @@ class VoxelGame(
             currentFov = MathUtils.damp(currentFov, targetFov, 10.0, dt)
         }
 
-        if (horizSpeed > 0.3 && onGround) {
-            walkBobPhase += dt * Math.min(13.0, horizSpeed * 1.9)
+        if (horizSpeed > 0.4 && onGround && !isCrouching) {
+            // Phase advances with distance walked, not time: one gentle cycle per BOB_CYCLE_BLOCKS
+            walkBobPhase += (horizSpeed / BOB_CYCLE_BLOCKS) * dt * Math.PI * 2
         } else {
             walkBobPhase = MathUtils.damp(walkBobPhase, 0.0, 6.0, dt)
         }
@@ -1185,9 +1231,17 @@ class VoxelGame(
         val eyeZ = playerZ
 
         if (cameraMode == CameraMode.FIRST_PERSON) {
-            val bobOffset = if (horizSpeed > 0.3 && onGround) sin(walkBobPhase * 2) * 0.038 else 0.0
-            camX = eyeX; camY = eyeY + bobOffset; camZ = eyeZ
-            camTargetX = eyeX + dirForCamera(0); camTargetY = eyeY + dirForCamera(1); camTargetZ = eyeZ + dirForCamera(2)
+            // Vanilla walking bob: the phase advances per block travelled (one gentle cycle per
+            // 1.4 blocks) and only sways the eye a few centimetres. It never lifts the camera the
+            // way a jump does — the old code used a large fixed-frequency sine that read as
+            // continuous jumping.
+            val walking = onGround && horizSpeed > 0.4 && !isCrouching
+            val bobOffset = if (walking) Math.abs(sin(walkBobPhase)) * BOB_HEIGHT * 0.5 else 0.0
+            val sway = if (walking) sin(walkBobPhase) * BOB_SWAY else 0.0
+            camX = eyeX + cos(yaw) * sway
+            camY = eyeY + bobOffset
+            camZ = eyeZ - sin(yaw) * sway
+            camTargetX = camX + dirForCamera(0); camTargetY = camY + dirForCamera(1); camTargetZ = camZ + dirForCamera(2)
         } else {
             // Minecraft third-person: camera keeps the exact 1P pitch/yaw, arm = 4.0 blocks
             // with a wall clip so it never enters terrain. THIRD_FRONT looks back at the player.
@@ -1372,6 +1426,15 @@ class VoxelGame(
 
         // Global light multiplier (warm sun + cool ambient approximation)
         lightMul = (0.30 + daylight * 0.85).toFloat()
+        if (enhancedShaders) {
+            // Enhanced preset: brighter ambient, warmer daytime sky and deeper blue night
+            lightMul = (lightMul * 1.12f).coerceAtMost(1.35f)
+            if (daylight > 0.05) {
+                skyR = (skyR + 0.03f).coerceAtMost(1f)
+                skyG = (skyG + 0.02f).coerceAtMost(1f)
+                fogR = skyR; fogG = skyG; fogB = skyB
+            }
+        }
 
         return sunY < -0.05
     }
@@ -1463,6 +1526,7 @@ class VoxelGame(
         if (workerRebuildCooldown > 0) workerRebuildCooldown -= dt
 
         drainWorkerResults()
+        cloudTime += dt
         isNightFlag = updateSkyAndSun(dt)
         updateParticles(dt)
         updateItemDrops(dt)

@@ -260,9 +260,9 @@ fun stampSettlementIntoColumn(
     }
     // Plaza lantern corners
     trySetWorld(vx + 3, baseY + 1, vz + 3, frameMat)
-    trySetWorld(vx + 3, baseY + 2, vz + 3, BlockId.AETHER_LANTERN)
+    trySetWorld(vx + 3, baseY + 2, vz + 3, BlockId.LIGHT_BLOCK)
     trySetWorld(vx - 3, baseY + 1, vz - 3, frameMat)
-    trySetWorld(vx - 3, baseY + 2, vz - 3, BlockId.AETHER_LANTERN)
+    trySetWorld(vx - 3, baseY + 2, vz - 3, BlockId.LIGHT_BLOCK)
 
     // 3. Helper to stamp a terrain-fitted Settler Cottage or Artisan Smithy
     val stampBuilding = fun(
@@ -332,7 +332,7 @@ fun stampSettlementIntoColumn(
         } else {
             trySetWorld(bx + 1, floorY + 1, bz + 1, BlockId.CRAFT_BENCH)
         }
-        trySetWorld(bx + w - 2, floorY + 1, bz + d - 2, BlockId.AETHER_LANTERN)
+        trySetWorld(bx + w - 2, floorY + 1, bz + d - 2, BlockId.LIGHT_BLOCK)
     }
 
     // Place 3 cottages + 1 smithy around the crossroads

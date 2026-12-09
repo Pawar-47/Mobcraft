@@ -317,6 +317,22 @@ object Atlas {
                 else alphaColor(0xffffff, min(0.9, (1.0 - d) * (0.85 + r * 0.3)))
             }
 
+            // 55: Village Light — vanilla-style lantern: dark iron frame, warm glowing core
+            drawTile(55) { x, y, r ->
+                val frame = x <= 1 || x >= 14 || y <= 2 || y >= 14 || (y <= 4 && (x in 3..5 || x in 10..12))
+                when {
+                    frame -> shade(0x3c3f45, 0.92 + r * 0.16)
+                    y in 5..13 && x in 3..12 -> {
+                        // Warm flame gradient, brightest in the middle
+                        val dx = (x - 7.5) / 5.0
+                        val dy = (y - 9.0) / 5.0
+                        val glow = (1.0 - sqrt(dx * dx + dy * dy)).coerceIn(0.0, 1.0)
+                        shade(0xffd27a, 0.95 + glow * 0.55 + r * 0.06)
+                    }
+                    else -> shade(0x6b5a3c, 0.9 + r * 0.15)
+                }
+            }
+
         painted = true
     }
 
