@@ -352,17 +352,7 @@ class GLRenderer(
     private val starCount = 120
     private var crackCubeIndexCount = 0
 
-    private fun tileUv(tile: Int): DoubleArray {
-        val colIdx = tile % 16
-        val rowIdx = tile / 16
-        val pad = 0.0018
-        return doubleArrayOf(
-            colIdx / 16.0 + pad,
-            1.0 - (rowIdx + 1) / 16.0 + pad,
-            (colIdx + 1) / 16.0 - pad,
-            1.0 - rowIdx / 16.0 - pad,
-        )
-    }
+    private fun tileUv(tile: Int): DoubleArray = com.terravox.mobcraft.engine.AtlasMapping.tileUv(tile)
 
     /** Builds a camera-facing quad (6 verts) in terrain format for an atlas tile. */
     private fun makeQuadTile(tile: Int): FloatArray {

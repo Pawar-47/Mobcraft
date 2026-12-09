@@ -47,11 +47,6 @@ class ColumnNeighbors(
     val nz: ByteArray?, // -Z column
 )
 
-private const val ATLAS_GRID = 16
-private const val TILE_UV_SIZE = 1.0 / ATLAS_GRID
-// Slight inset prevents bilinear/edge bleeding on mobile GPUs
-private const val UV_PAD = 0.0018
-
 private class FaceSpec(
     val dirX: Int,
     val dirY: Int,
@@ -299,15 +294,7 @@ private class SubChunkBuilder {
     val wIdx = ArrayList<Int>(512)
 }
 
-private fun tileUvBounds(tile: Int): DoubleArray {
-    val colIdx = tile % ATLAS_GRID
-    val rowIdx = floor(tile.toDouble() / ATLAS_GRID).toInt()
-    val u0 = colIdx * TILE_UV_SIZE + UV_PAD
-    val v0 = 1.0 - (rowIdx + 1) * TILE_UV_SIZE + UV_PAD
-    val u1 = (colIdx + 1) * TILE_UV_SIZE - UV_PAD
-    val v1 = 1.0 - rowIdx * TILE_UV_SIZE - UV_PAD
-    return doubleArrayOf(u0, v0, u1, v1)
-}
+private fun tileUvBounds(tile: Int): DoubleArray = AtlasMapping.tileUv(tile)
 
 /**
  * Neighbor-aware face-culled column mesher with per-vertex AO,

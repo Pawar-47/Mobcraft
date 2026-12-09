@@ -13,6 +13,30 @@ import kotlin.math.sqrt
 object Atlas {
     const val SIZE = 256
     const val TILE = 16
+    const val GRID = SIZE / TILE
+
+    /**
+     * Bitmap row for atlas tile row [row], and column for tile pixel [py], given that the
+     * prototype's THREE.js texture was uploaded with flipY = true while GLUtils.texImage2D
+     * uploads Android bitmaps top-down with no flip. The mesher keeps the prototype's UV
+     * convention (v = 1 - row/16), so the whole canvas is stored vertically mirrored —
+     * both the tile row order and the pixels inside each tile. Storing tiles unmirrored made
+     * every atlas lookup read an unpainted (black) tile row, so all atlas-drawn geometry
+     * (terrain, plants, trees, water, sun, clouds) rendered black while untextured animals
+     * were correct.
+     */
+    private fun bitmapRowFor(tileRow: Int): Int =
+        com.terravox.mobcraft.engine.AtlasMapping.bitmapRowFor(tileRow)
+
+    private fun bitmapYFor(tileRow: Int, py: Int): Int =
+        com.terravox.mobcraft.engine.AtlasMapping.bitmapYFor(tileRow, py)
+
+    /** Writes one tile pixel into the mirrored canvas. */
+    private fun storePixel(tileIdx: Int, px: Int, py: Int, color: Int) {
+        if (px < 0 || px >= TILE || py < 0 || py >= TILE) return
+        val tx = (tileIdx % GRID) * TILE
+        pixels[bitmapYFor(tileIdx / GRID, py) * SIZE + tx + px] = color
+    }
 
     /** Deterministic per-pixel hash, same constants as the prototype. */
     private fun seededPixel(x: Int, y: Int, salt: Int): Double {
@@ -38,20 +62,14 @@ object Atlas {
     /** Random-walk crack lines painted over a fully transparent tile (stages 1..4). */
     private fun paintCracks(tileIdx: Int, stage: Int) {
         val rng = com.terravox.mobcraft.noise.SeededRandom(9000 + tileIdx * 77)
-        val tx = (tileIdx % 16) * TILE
-        val ty = (tileIdx / 16) * TILE
         val crackColor = (0xD9 shl 24) or 0x1c1210
         for (c in 0 until 2 + stage) {
             var cx = 7 + rng.int(0, 2)
             var cy = 7 + rng.int(0, 2)
             val steps = 6 + stage * 4
             for (s in 0 until steps) {
-                if (cx in 0 until TILE && cy in 0 until TILE) {
-                    pixels[(ty + cy) * SIZE + tx + cx] = crackColor
-                    if (stage >= 3 && cx + 1 < TILE) {
-                        pixels[(ty + cy) * SIZE + tx + cx + 1] = crackColor
-                    }
-                }
+                storePixel(tileIdx, cx, cy, crackColor)
+                if (stage >= 3) storePixel(tileIdx, cx + 1, cy, crackColor)
                 when (rng.int(0, 3)) {
                     0 -> cx++
                     1 -> cx--
@@ -79,11 +97,9 @@ object Atlas {
     private val pixels = IntArray(SIZE * SIZE)
 
     private fun drawTile(tileIdx: Int, painter: (px: Int, py: Int, rand: Double) -> Int) {
-        val tx = (tileIdx % 16) * TILE
-        val ty = (tileIdx / 16) * TILE
         for (py in 0 until TILE) {
             for (px in 0 until TILE) {
-                pixels[ty * SIZE + tx + px] = painter(px, py, seededPixel(px, py, tileIdx + 11))
+                storePixel(tileIdx, px, py, painter(px, py, seededPixel(px, py, tileIdx + 11)))
             }
         }
     }
@@ -103,14 +119,14 @@ object Atlas {
     /** Builds the atlas lazily and returns the shared bitmap. */
     @Volatile
     private var bitmap: Bitmap? = null
+    private var painted = false
 
-    fun getBitmap(): Bitmap {
-        bitmap?.let { return it }
-        synchronized(this) {
-            bitmap?.let { return it }
-            // Black base like the prototype canvas fill
-            val black = (255 shl 24)
-            for (i in pixels.indices) pixels[i] = black
+    /** Paints the whole canvas once (pure pixel work — also used by the regression test). */
+    private fun ensurePainted() {
+        if (painted) return
+        // Black base like the prototype canvas fill
+        val black = (255 shl 24)
+        for (i in pixels.indices) pixels[i] = black
 
             drawTile(1) { x, y, r -> shade(0x23262b, 0.72 + r * 0.45 + ((x xor y) and 1) * 0.08) }
             drawTile(2) { _, y, r ->
@@ -301,6 +317,25 @@ object Atlas {
                 else alphaColor(0xffffff, min(0.9, (1.0 - d) * (0.85 + r * 0.3)))
             }
 
+        painted = true
+    }
+
+    /**
+     * Copies the painted atlas canvas (SIZE*SIZE ARGB, bitmap row order) into [out].
+     * Pure JVM path: no Android bitmap involved, so the tile/UV mapping is unit-testable.
+     */
+    fun paintCanvas(out: IntArray) {
+        synchronized(this) {
+            ensurePainted()
+            System.arraycopy(pixels, 0, out, 0, minOf(out.size, pixels.size))
+        }
+    }
+
+    fun getBitmap(): Bitmap {
+        bitmap?.let { return it }
+        synchronized(this) {
+            bitmap?.let { return it }
+            ensurePainted()
             val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
             bmp.setPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
             bitmap = bmp
@@ -310,14 +345,18 @@ object Atlas {
 
     private val tileCache = HashMap<Int, Bitmap>()
 
-    /** Crops one atlas tile as an independent bitmap for HUD icons (cached). */
+    /** Crops one atlas tile as an independent bitmap for HUD icons (cached, un-mirrored). */
     fun tileBitmap(atlasTile: Int): Bitmap {
         tileCache[atlasTile]?.let { return it }
         val bmp = getBitmap()
-        val tx = (atlasTile % 16) * TILE
-        val ty = (atlasTile / 16) * TILE
-        val cropped = Bitmap.createBitmap(bmp, tx, ty, TILE, TILE)
-        tileCache[atlasTile] = cropped
-        return cropped
+        val tx = (atlasTile % GRID) * TILE
+        val tyTop = bitmapRowFor(atlasTile / GRID) * TILE
+        val cropped = Bitmap.createBitmap(bmp, tx, tyTop, TILE, TILE)
+        // The canvas is stored mirrored for GL; icons must be drawn right side up
+        val flip = android.graphics.Matrix()
+        flip.setScale(1f, -1f)
+        val upright = Bitmap.createBitmap(cropped, 0, 0, TILE, TILE, flip, false)
+        tileCache[atlasTile] = upright
+        return upright
     }
 }
