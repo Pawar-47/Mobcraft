@@ -25,7 +25,25 @@ jobs:
           gradle-version: '8.13'
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --stacktrace
+        run: gradle testDebugUnitTest --console=plain --stacktrace
+
+      - name: Show compile diagnostics on failure
+        if: failure()
+        run: gradle compileDebugUnitTestKotlin --console=plain 2>&1 | tail -n 200 || true
+
+      - name: Show unit test failures on failure
+        if: failure()
+        run: |
+          echo "=== UNIT TEST RESULTS ==="
+          if ls app/build/test-results/testDebugUnitTest/*.xml >/dev/null 2>&1; then
+            for f in app/build/test-results/testDebugUnitTest/*.xml; do
+              echo "== $f =="
+              sed -e 's/></>\n</g' "$f" | grep -E "<testcase|<failure|message=" | head -120
+            done
+          else
+            echo "No XML test results produced (compile failure?)"
+            ls -R app/build/test-results 2>/dev/null || true
+          fi
 
       - name: Build debug APK
         run: gradle assembleDebug assembleRelease --stacktrace
