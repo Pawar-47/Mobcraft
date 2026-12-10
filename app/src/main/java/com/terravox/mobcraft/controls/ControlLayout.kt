@@ -10,7 +10,7 @@ package com.terravox.mobcraft.controls
 class ControlLayout(
     var name: String = DEFAULT_NAME,
     val buttons: MutableList<ControlButton> = ArrayList(),
-    var spacing: Float = 4f,
+    var spacing: Float = 6f,
 ) {
     fun button(id: String): ControlButton? = buttons.firstOrNull { it.id == id }
 
@@ -143,16 +143,16 @@ class ControlLayout(
          * of the screen — never the default Pocket Edition "tap the world for everything" layout.
          */
         private val DEFAULT_BUTTONS = listOf(
-            ControlButton("attack", "ATK", GameAction.ATTACK, x = 0.86f, y = 0.44f, size = 54f),
-            ControlButton("mine", "MINE", GameAction.MINE, x = 0.93f, y = 0.57f, size = 58f),
-            ControlButton("place", "PLACE", GameAction.PLACE, x = 0.83f, y = 0.63f, size = 54f),
-            ControlButton("interact", "USE", GameAction.INTERACT, x = 0.72f, y = 0.54f, size = 50f),
-            ControlButton("jump", "JUMP", GameAction.JUMP, x = 0.90f, y = 0.83f, size = 64f),
-            ControlButton("sneak", "SNEAK", GameAction.SNEAK, x = 0.76f, y = 0.90f, size = 50f),
-            ControlButton("flydown", "DOWN", GameAction.FLY_DOWN, x = 0.64f, y = 0.84f, size = 46f),
-            ControlButton("sprint", "RUN", GameAction.SPRINT, x = 0.62f, y = 0.66f, size = 50f),
-            ControlButton("inventory", "BAG", GameAction.OPEN_INVENTORY, x = 0.40f, y = 0.64f, size = 50f),
-            ControlButton("light", "LAMP", GameAction.EQUIP_LIGHT, x = 0.30f, y = 0.64f, size = 48f),
+            ControlButton("attack", "ATK", GameAction.ATTACK, x = 0.85f, y = 0.42f, size = 58f),
+            ControlButton("mine", "MINE", GameAction.MINE, x = 0.93f, y = 0.55f, size = 64f),
+            ControlButton("place", "PLACE", GameAction.PLACE, x = 0.82f, y = 0.62f, size = 58f),
+            ControlButton("interact", "USE", GameAction.INTERACT, x = 0.71f, y = 0.52f, size = 54f),
+            ControlButton("jump", "JUMP", GameAction.JUMP, x = 0.89f, y = 0.82f, size = 76f),
+            ControlButton("sneak", "SNEAK", GameAction.SNEAK, x = 0.75f, y = 0.90f, size = 56f),
+            ControlButton("flydown", "DOWN", GameAction.FLY_DOWN, x = 0.63f, y = 0.85f, size = 52f),
+            ControlButton("sprint", "RUN", GameAction.SPRINT, x = 0.61f, y = 0.68f, size = 54f),
+            ControlButton("inventory", "BAG", GameAction.OPEN_INVENTORY, x = 0.40f, y = 0.64f, size = 54f),
+            ControlButton("light", "LAMP", GameAction.EQUIP_LIGHT, x = 0.29f, y = 0.64f, size = 52f),
         )
 
         /** The default Split Controls profile, built fresh each time so edits never leak into it. */
