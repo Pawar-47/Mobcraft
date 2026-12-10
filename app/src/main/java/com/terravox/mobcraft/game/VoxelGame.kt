@@ -627,6 +627,89 @@ class VoxelGame(
         touchJumpHeld = false
     }
 
+    /** Held SPRINT control: sprinting on demand, not only when the stick pushes forward. */
+    private var touchSprint = false
+
+    /** The on-screen SPRINT button is held: force the sprint speed while it is down. */
+    fun setSprintHeld(held: Boolean) {
+        touchSprint = held
+    }
+
+    /** Dedicated ATTACK control: one swing at whatever is under the crosshair. */
+    fun attackOnce(): Boolean {
+        if (!playActive || paused || isDead) return false
+        return tryPrimaryAttack()
+    }
+
+    /**
+     * Eats one of [held] if it is food and the player is hungry, then returns true. Shared by the
+     * context-sensitive use action and the dedicated EAT control, so both behave the same.
+     */
+    private fun consumeFood(held: InventorySlot): Boolean {
+        val def = itemDef(held.itemId) ?: return false
+        if (def.category != "food" || def.hungerRestore <= 0 || hunger >= 20) return false
+        hunger = Math.min(20, hunger + def.hungerRestore)
+        health = Math.min(20, health + 2)
+        held.count -= 1
+        if (held.count <= 0) inventory[selectedHotbar] = null
+        callbacks.onInventoryChange(inventory.copyOf(), selectedHotbar)
+        sfx.playCraft()
+        return true
+    }
+
+    /** Dedicated EAT control: eats the held food and never places a block. */
+    fun eatHeldFood(): Boolean {
+        if (!playActive || paused || isDead) return false
+        val held = inventory[selectedHotbar] ?: return false
+        return consumeFood(held)
+    }
+
+    /** Dedicated DROP control: tosses one item from the held stack in front of the player. */
+    fun dropHeldItem(): Boolean {
+        if (!playActive || paused || isDead) return false
+        val held = inventory[selectedHotbar] ?: return false
+        val dir = DoubleArray(3)
+        lookDirection(dir)
+        held.count -= 1
+        if (held.count <= 0) inventory[selectedHotbar] = null
+        callbacks.onInventoryChange(inventory.copyOf(), selectedHotbar)
+        spawnItemDrop(
+            held.itemId,
+            1,
+            playerX + dir[0] * 0.6,
+            playerY + currentEyeHeight - 0.3,
+            playerZ + dir[2] * 0.6,
+        )
+        sfx.playPop()
+        return true
+    }
+
+    /** Selects the hotbar slot that holds an Aether Lantern, the game's own light source. */
+    fun equipLantern(): Boolean {
+        if (!playActive || paused || isDead) return false
+        for (i in 0 until Math.min(9, inventory.size)) {
+            val slot = inventory[i] ?: continue
+            val def = itemDef(slot.itemId) ?: continue
+            if (def.placesBlock == BlockId.AETHER_LANTERN) {
+                selectHotbar(i)
+                return true
+            }
+        }
+        return false
+    }
+
+    /** Selects the next hotbar slot that holds something, skipping the empty ones. */
+    fun switchToNextFilledSlot(): Boolean {
+        for (step in 1..9) {
+            val index = (selectedHotbar + step) % 9
+            if (inventory.getOrNull(index) != null) {
+                selectHotbar(index)
+                return true
+            }
+        }
+        return false
+    }
+
     /** Hold-to-sneak / hold-to-descend (used by the held SNEAK control). */
     fun setCrouchHeld(held: Boolean) {
         touchCrouch = held
@@ -999,16 +1082,8 @@ class VoxelGame(
         val heldSlot = inventory[selectedHotbar] ?: return
         val itemDef2 = itemDef(heldSlot.itemId) ?: return
 
-        // 3. Food consumption
-        if (itemDef2.category == "food" && itemDef2.hungerRestore > 0 && hunger < 20) {
-            hunger = Math.min(20, hunger + itemDef2.hungerRestore)
-            health = Math.min(20, health + 2)
-            heldSlot.count -= 1
-            if (heldSlot.count <= 0) inventory[selectedHotbar] = null
-            callbacks.onInventoryChange(inventory.copyOf(), selectedHotbar)
-            sfx.playCraft()
-            return
-        }
+        // 3. Food consumption (the same path the dedicated EAT control uses)
+        if (consumeFood(heldSlot)) return
 
         if (target == null || itemDef2.placesBlock < 0) return
         val tx = target.bx + target.nx
@@ -1262,7 +1337,7 @@ class VoxelGame(
         val crouchKey = touchCrouch
         isCrouching = crouchKey
 
-        val sprinting = !isCrouching && fwd > 0.1
+        val sprinting = !isCrouching && (fwd > 0.1 || touchSprint)
         val inWater = getBlockAt(
             Math.floor(playerX).toInt(),
             Math.floor(playerY + 0.4).toInt(),

@@ -28,6 +28,14 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
   Aurora (cool/vivid), Noir Ultra (filmic, vignette, dither, flowing water, strong bloom) and **Nova**
   (natural colour, unsharp-mask sharpening, split-toned shadows/highlights, and a real water surface:
   fresnel sky reflection, moving ripples and a sun glint, never a saturation filter).
+- Customizable Split Controls: movement on the visible stick, the camera on the drag region, and a
+  dedicated button for every gameplay action (attack, mine, place, interact, jump, sneak, sprint, fly
+  down, inventory, equip lantern). Any button can be moved, resized, faded, reshaped, relabelled and
+  bound to any action — a custom button labelled TORCH can fire Equip Lantern — because a button is
+  only a binding, dispatched through one action dispatcher the way Java Edition key bindings work.
+  Layouts are saved as profiles (save, switch, duplicate, reset one button or the whole layout,
+  import/export) and buttons are placed as fractions of the screen, so one layout fits phones,
+  tablets and any aspect ratio. Nothing is ever dispatched while a layout is being edited.
 - Progressive block-crack overlay while mining (4 stages), wireframe target highlight.
 - Item drop entities: blocks broken and mobs killed drop spinning/bobbing mini-cubes with
   magnet pickup ("pop" SFX); falling sand & gravel with support checks.

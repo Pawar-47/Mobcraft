@@ -42,6 +42,11 @@ import com.terravox.mobcraft.game.SavedWorldData
 import com.terravox.mobcraft.game.ShaderPacks
 import com.terravox.mobcraft.game.SfxEngine
 import com.terravox.mobcraft.game.VoxelGame
+import com.terravox.mobcraft.controls.ControlEditorSheet
+import com.terravox.mobcraft.controls.ControlProfileSet
+import com.terravox.mobcraft.controls.ControlSink
+import com.terravox.mobcraft.controls.ControlStore
+import com.terravox.mobcraft.controls.TouchControlsView
 import kotlin.math.hypot
 
 class GameActivity : Activity(), VoxelGame.Callbacks {
@@ -56,6 +61,10 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private var titleLayer: LinearLayout? = null
     private var hudLayer: FrameLayout? = null
     private var touchOverlay: TouchOverlay? = null
+    private var touchControls: TouchControlsView? = null
+    private var controlEditor: ControlEditorSheet? = null
+    private lateinit var controlStore: ControlStore
+    private var controlProfiles: ControlProfileSet = ControlProfileSet.defaults()
     private var craftLayer: View? = null
     private var tradeLayer: View? = null
     private var deathLayer: View? = null
@@ -433,6 +442,13 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
                 showPause(true)
             }
         }
+        val customizeBtn = Button(this).apply {
+            text = "CTRL"
+            textSize = 10f
+            isAllCaps = false
+            setOnClickListener { openControlEditor() }
+        }
+        controls.addView(customizeBtn)
         controls.addView(pauseBtn)
         layer.addView(
             controls,
@@ -798,13 +814,125 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     }
 
     private fun buildTouchOverlay() {
-        val overlay = TouchOverlay(this)
-        touchOverlay = overlay
+        controlStore = ControlStore(this)
+        controlProfiles = controlStore.load()
+        val view = TouchControlsView(this, controlSink())
+        view.layout = controlProfiles.active
+        view.sinkMove = { x, y -> game.setTouchMove(x, y) }
+        view.sinkLook = { dx, dy ->
+            game.postAction { game.addTouchLook(dx.toDouble(), dy.toDouble()) }
+        }
+        view.visibility = View.GONE
+        touchControls = view
         root.addView(
-            overlay,
+            view,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
-        overlay.visibility = View.GONE
+    }
+
+    /**
+     * The single dispatch point for the controls: a built-in button and a custom button reach the
+     * game the same way, through the action they are bound to, so no button carries behaviour.
+     */
+    private fun controlSink(): ControlSink = object : ControlSink {
+        override fun tapWorld() {
+            game.tapAction()
+        }
+
+        override fun attack() {
+            game.postAction { game.attackOnce() }
+        }
+
+        override fun mine(held: Boolean) {
+            game.postAction { game.setTouchMine(held) }
+        }
+
+        override fun place() {
+            game.postAction { game.triggerPlaceAction() }
+        }
+
+        override fun interact() {
+            game.postAction { game.triggerInteract() }
+        }
+
+        override fun jump(held: Boolean) {
+            game.postAction {
+                if (held) game.triggerTouchJump() else game.releaseTouchJump()
+            }
+        }
+
+        override fun flyDown(held: Boolean) {
+            game.postAction { game.setFlyDownHeld(held) }
+        }
+
+        override fun sneak(held: Boolean) {
+            game.postAction { game.setCrouchHeld(held) }
+        }
+
+        override fun sprint(held: Boolean) {
+            game.postAction { game.setSprintHeld(held) }
+        }
+
+        override fun openInventory() {
+            openCraft(!showCraft)
+        }
+
+        override fun eat() {
+            game.postAction { game.eatHeldFood() }
+        }
+
+        override fun dropItem() {
+            game.postAction { game.dropHeldItem() }
+        }
+
+        override fun stepItem(step: Int) {
+            game.postAction { game.selectHotbar(((game.selectedHotbar + step) % 9 + 9) % 9) }
+        }
+
+        override fun switchItem() {
+            game.postAction { game.switchToNextFilledSlot() }
+        }
+
+        override fun equipLight() {
+            game.postAction { game.equipLantern() }
+        }
+
+        override fun cycleCamera() {
+            game.postAction { game.cycleCameraMode() }
+        }
+
+        override fun sleep() {
+            game.postAction { game.trySleep() }
+        }
+
+        override fun pause() {
+            paused = true
+            game.postAction { game.setPaused(true) }
+            showPause(true)
+        }
+    }
+
+    /** Opens the control customization mode over the live game screen. */
+    private fun openControlEditor() {
+        val view = touchControls ?: return
+        paused = true
+        game.postAction { game.setPaused(true) }
+        view.releaseAllPresses()
+        view.visibility = View.VISIBLE
+        val sheet = ControlEditorSheet(this, view, controlStore, controlProfiles) { updated ->
+            controlProfiles = updated
+            view.layout = updated.active
+            view.editing = false
+            paused = false
+            game.postAction { game.setPaused(false) }
+        }
+        controlEditor?.let { root.removeView(it.root) }
+        controlEditor = sheet
+        root.addView(
+            sheet.root,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        sheet.show()
     }
 
     /**
@@ -1093,7 +1221,8 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
     private fun showTitle(show: Boolean) {
         titleLayer?.visibility = if (show) View.VISIBLE else View.GONE
         hudLayer?.visibility = if (show) View.GONE else View.VISIBLE
-        touchOverlay?.visibility = if (show) View.GONE else View.VISIBLE
+        touchOverlay?.visibility = View.GONE
+        touchControls?.visibility = if (show) View.GONE else View.VISIBLE
         if (show) {
             hideAllModals()
             screen = "title"
@@ -1499,6 +1628,19 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             }
             underwaterTint?.visibility = if (hud.isUnderwater) View.VISIBLE else View.GONE
             val modalOpen = paused || showCraft || activeSettler != null
+            // The customizable controls follow the game: no input while a modal is open, and the
+            // contextual buttons dim when they have nothing to act on
+            touchControls?.interactive = screen == "playing" && !modalOpen
+            touchControls?.refreshIndicators(
+                crouching = hud.crouching,
+                creative = game.isCreative(),
+                settlerNear = hud.targetedSettlerName != null,
+                cameraLabel = when (hud.cameraMode) {
+                    CameraMode.FIRST_PERSON -> "1P"
+                    CameraMode.THIRD_BACK -> "3B"
+                    CameraMode.THIRD_FRONT -> "3F"
+                },
+            )
             if (!modalOpen) {
                 val target = hud.targetedSettlerName
                 if (target != null) {
