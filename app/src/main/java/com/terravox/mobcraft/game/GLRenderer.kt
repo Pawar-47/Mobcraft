@@ -822,6 +822,11 @@ class GLRenderer(
 
     /** Each cloud cell is a box: bottom + top + up to 4 side quads, 6 verts each, 8 floats. */
     private val cloudVerts = FloatArray(maxCloudQuads * 36 * 8)
+
+    /** Dynamic precipitation buffer: each drop is one line segment (2 verts, 3 floats each). */
+    private var rainVbo = 0
+    private val rainVerts = FloatArray(Weather.MAX_DROPS * 6)
+    private val rainDrops = ArrayList<DoubleArray>(Weather.MAX_DROPS)
     private var crackCubeVbo = 0
     private var crackCubeIbo = 0
     private var starVbo = 0
@@ -877,6 +882,15 @@ class GLRenderer(
             val indices = IntArray(indexCount) { it }
             GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, cloudQuadIbo)
             GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER, indexCount * 4, intBuffer(indices), GL.GL_STATIC_DRAW)
+        }
+
+        // Precipitation buffer: rain streaks and snow specks, refilled every wet frame
+        run {
+            val rids = IntArray(1)
+            GL.glGenBuffers(1, rids, 0)
+            rainVbo = rids[0]
+            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, rainVbo)
+            GL.glBufferData(GL.GL_ARRAY_BUFFER, rainVerts.size * 4, null, GL.GL_DYNAMIC_DRAW)
         }
 
         // Crack overlay cube (24 verts with crack-tile UVs, 36 indices)
@@ -1751,6 +1765,42 @@ class GLRenderer(
         }
         GL.glDepthMask(true)
         GL.glDisable(GL.GL_BLEND)
+
+        // ---- Precipitation pass (rain streaks / snow specks), blended over the wet world
+        val precipitation = game.precipitation
+        val wet = game.weatherIntensity
+        if (precipitation != Precipitation.NONE && wet > 0.02f && !game.isUnderwaterNow) {
+            Weather.collectDrops(game.camX, game.camY, game.camZ, game.cloudTime, wet.toDouble(), precipitation, rainDrops)
+            val snow = precipitation == Precipitation.SNOW
+            GL.glUseProgram(lineProgram)
+            GL.glUniformMatrix4fv(lUvp, 1, false, vpMat.m, 0)
+            GL.glUniform4f(
+                lUcolor,
+                if (snow) 0.94f else 0.62f,
+                if (snow) 0.96f else 0.72f,
+                1f,
+                (if (snow) 0.85f else 0.55f) * wet,
+            )
+            GL.glUniform1f(lUpointSize, 1f)
+            GL.glEnable(GL.GL_BLEND)
+            GL.glDepthMask(false)
+            GL.glLineWidth(if (snow) 1f else 1.5f)
+            var vi = 0
+            for (d in rainDrops) {
+                for (k in 0 until 6) rainVerts[vi++] = d[k].toFloat()
+            }
+            if (vi > 0) {
+                GL.glBindBuffer(GL.GL_ARRAY_BUFFER, rainVbo)
+                GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, vi * 4, floatBuffer(rainVerts, vi))
+                GL.glEnableVertexAttribArray(lApos)
+                GL.glVertexAttribPointer(lApos, 3, GL.GL_FLOAT, false, 12, 0)
+                GL.glDrawArrays(GL.GL_LINES, 0, vi / 3)
+                GL.glDisableVertexAttribArray(lApos)
+            }
+            GL.glLineWidth(1f)
+            GL.glDepthMask(true)
+            GL.glDisable(GL.GL_BLEND)
+        }
 
         // ---- First-person viewmodel (own depth range so it never clips into walls)
         val vm = game.viewModel()

@@ -446,6 +446,38 @@ class VoxelGame(
     var cloudTime = 0.0
         private set
 
+    /** Weather right now (clear, rain or thunderstorm), derived from [cloudTime]. */
+    var weatherKind = WeatherKind.CLEAR
+        private set
+
+    /** Storm strength: 0 = dry, 1 = a full storm (drives the drops and the overcast sky). */
+    var weatherIntensity = 0f
+        private set
+
+    /** What falls where the player stands: nothing in deserts/mesas, snow in the cold biomes. */
+    var precipitation = Precipitation.NONE
+        private set
+
+    private var lastThunderStamp = -1
+
+    /**
+     * Weather changes with the elapsed game time only (see [Weather]); a repeating storm is not
+     * replayed, so this needs no save state.
+     */
+    private fun updateWeather() {
+        weatherKind = Weather.kindAt(cloudTime)
+        weatherIntensity = Weather.intensityAt(cloudTime).toFloat()
+        if (weatherKind != WeatherKind.THUNDER) {
+            lastThunderStamp = -1
+            return
+        }
+        val stamp = Weather.thunderStamp(cloudTime)
+        if (stamp >= 0 && stamp != lastThunderStamp) {
+            lastThunderStamp = stamp
+            sfx.playThunder()
+        }
+    }
+
     private fun updateFog() {
         if (!isUnderwaterNow) {
             // Haze starts only past ~72% of the loaded radius so the world stays sharp
@@ -1429,6 +1461,11 @@ class VoxelGame(
             Math.floor(camZ).toInt(),
         )
         isUnderwaterNow = headBlock == BlockId.WATER
+        // Precipitation follows the biome the player stands in: the deserts stay dry and the cold
+        // biomes get snow instead of rain.
+        precipitation = Weather.precipitationFor(
+            localGen.sampleColumn(Math.floor(playerX).toInt(), Math.floor(playerZ).toInt()).biome,
+        )
         if (isUnderwaterNow) {
             // Underwater atmosphere follows the biome's water tint, so a swamp dive feels
             // different from an ocean or a frozen lake (the tint the mesher also bakes).
@@ -1470,6 +1507,29 @@ class VoxelGame(
         skyG = (skyG + pack.skyTintG).coerceIn(0f, 1f)
         skyB = (skyB + pack.skyTintB).coerceIn(0f, 1f)
         fogR = skyR; fogG = skyG; fogB = skyB
+
+        // Weather: an overcast sky greys the horizon out, softens the sunlight and pulls the haze
+        // in; a lightning flash then lights up the whole valley for a fraction of a second.
+        val wet = weatherIntensity
+        if (wet > 0.001f) {
+            val overcast = if (precipitation == Precipitation.SNOW) 0.86f else 0.68f
+            skyR = (skyR + (overcast - skyR) * 0.55f * wet).coerceIn(0f, 1f)
+            skyG = (skyG + (overcast - skyG) * 0.55f * wet).coerceIn(0f, 1f)
+            skyB = (skyB + (overcast - skyB) * 0.55f * wet).coerceIn(0f, 1f)
+            lightMul = (lightMul * (1f - 0.16f * wet)).coerceIn(0.05f, 1.4f)
+            sunStrength *= 1f - 0.65f * wet
+            fogFar *= 1f - 0.25f * wet
+            fogNear = Math.min(fogNear, fogFar * 0.72f)
+            fogR = skyR; fogG = skyG; fogB = skyB
+        }
+        val flash = Weather.flashAt(cloudTime).toFloat()
+        if (flash > 0.001f) {
+            skyR = (skyR + 0.35f * flash).coerceIn(0f, 1f)
+            skyG = (skyG + 0.36f * flash).coerceIn(0f, 1f)
+            skyB = (skyB + 0.40f * flash).coerceIn(0f, 1f)
+            lightMul = (lightMul + 0.85f * flash).coerceIn(0.05f, 1.4f)
+            fogR = skyR; fogG = skyG; fogB = skyB
+        }
 
         return sunY < -0.05
     }
@@ -1562,6 +1622,7 @@ class VoxelGame(
 
         drainWorkerResults()
         cloudTime += dt
+        updateWeather()
         isNightFlag = updateSkyAndSun(dt)
         updateParticles(dt)
         updateItemDrops(dt)
@@ -1665,7 +1726,13 @@ class VoxelGame(
         val alive = if (w == null || w.isAlive()) "" else " · worker dead"
         val errText = if (err != null) " · ERR $err" else ""
         val state = if (pendingMeshes.isNotEmpty()) "generating" else "ready"
-        return "$state ${columns.size} chunks${errText}${alive}"
+        val weatherText = when {
+            weatherIntensity <= 0.02f -> ""
+            precipitation == Precipitation.SNOW -> " · snow"
+            weatherKind == WeatherKind.THUNDER -> " · storm"
+            else -> " · rain"
+        }
+        return "$state ${columns.size} chunks$weatherText${errText}${alive}"
     }
 
     fun biomeDef(id: Int): BiomeDef {

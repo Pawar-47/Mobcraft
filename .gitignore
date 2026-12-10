@@ -8,3 +8,6 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+
+# Extracted resources of a closed-source app, kept locally as a technical reference only
+Craft-mine/

@@ -183,6 +183,23 @@ class SfxEngine {
         }
     }
 
+    /** Distant thunder rumble for a lightning strike (filtered noise over a low sine). */
+    fun playThunder() {
+        if (ensureTrack() == null) return
+        val n = (SAMPLE_RATE * 1.1).toInt()
+        val pcm = ShortArray(n)
+        var lowPass = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            lowPass += ((Math.random() * 2 - 1) - lowPass) * 0.035
+            val env = Math.exp(-t * 2.2) * (1.0 - Math.exp(-t * 45.0))
+            val rumble = sin(2.0 * Math.PI * 46.0 * t) * 0.35 * Math.exp(-t * 3.4)
+            val s = (lowPass * 2.4 + rumble) * env * 0.55
+            pcm[i] = (s.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+        }
+        queue.add(pcm)
+    }
+
     /** Generic decaying oscillator sweep (exponential frequency + gain ramps). */
     private fun tone(type: String, f0: Double, f1: Double, sweepT: Double, gain: Double, dur: Double) {
         val trackRef = ensureTrack() ?: return

@@ -7,12 +7,18 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 ## Minecraft-style gameplay & feel (original assets)
 - Voxel lighting: vertical sky light with depth falloff (dark caves) + radial lantern light,
   baked into mesher vertex colors; day/night cycle drives global brightness.
-- Sky: sun and moon billboards, rotating star field, and a Vanilla-style cloud layer:
-  clustered square cells with real thickness that dim at night, drifting slowly (0.9 blocks/s)
-  in one direction, drawn in a single dynamic buffer.
-- Shader packs (switchable at runtime, no restart): Vanilla, Enhanced, Lumen (warm BSL-inspired)
-  and Aurora (cool/vivid). Each grades the whole image (exposure, contrast, saturation, warmth),
-  tints the sky, adjusts water clarity, cloud brightness and night darkness.
+- Sky: sun and moon billboards on a 20° arc (`SunCycle`), rotating star field, and a Vanilla-style
+  cloud layer: clustered square cells with real thickness at altitude 150 that dim at night, drifting
+  slowly (0.9 blocks/s) in one direction, drawn in a single dynamic buffer.
+- Sunlight: per-vertex face normals plus a sun shadow map, so terrain, trees and figures are lit from
+  the sun's side and cast real shadows; the light direction follows the day/night cycle.
+- Weather: a deterministic cycle of long clear stretches and rain, with the occasional thunderstorm
+  (lightning flash + thunder). Rain streaks over temperate biomes, snow over the cold ones, and
+  nothing falls in the deserts; overcast skies grey out the horizon and soften the sun.
+- Shader packs (switchable at runtime, no restart): Vanilla, Enhanced, Lumen (warm BSL-inspired),
+  Aurora (cool/vivid) and Noir Ultra (filmic, vignette, dither, flowing water, strong bloom). Each
+  grades the whole image (exposure, contrast, saturation, warmth), tints the sky, adjusts water
+  clarity, cloud brightness and night darkness.
 - Progressive block-crack overlay while mining (4 stages), wireframe target highlight.
 - Item drop entities: blocks broken and mobs killed drop spinning/bobbing mini-cubes with
   magnet pickup ("pop" SFX); falling sand & gravel with support checks.
@@ -29,8 +35,10 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
   inventory; camera view and graphics live in the pause settings.
 - Survival: health, hunger drain & regen, fall damage, red damage flash, death/respawn,
   27-slot inventory with slot swapping, crafting/smelting recipes, creative flight mode.
-- Settings panel: render distance (3-8 chunks), device tier, and an Enhanced shader preset
-  (ambient warmth, sky tone, clearer water) that switches at runtime without a restart.
+- Settings panel: render distance (2-16 chunks), device tier, and the five shader packs above,
+  all of which switch at runtime without a restart.
+- Per-biome water: the mesher bakes each biome's own water tint (deep sapphire oceans, murky green
+  swamps, vivid lagoons) and the underwater fog/sky follow the tint of the water you dive into.
 - Delta-only incremental persistence (block edits + player state) with checksum, auto-save.
 - Procedural synthesized SFX (footsteps, mining, breaking, placing, crafting, pickup pop).
 
