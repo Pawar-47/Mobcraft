@@ -4,6 +4,8 @@ import com.terravox.mobcraft.engine.AtlasMapping
 import com.terravox.mobcraft.engine.BLOCK_REGISTRY
 import com.terravox.mobcraft.engine.BlockId
 import com.terravox.mobcraft.engine.CRAFTING_RECIPES
+import com.terravox.mobcraft.engine.DYE_COLORS
+import com.terravox.mobcraft.engine.DYE_NAMES
 import com.terravox.mobcraft.engine.ITEM_REGISTRY
 import com.terravox.mobcraft.engine.ItemId
 import com.terravox.mobcraft.engine.MINERAL_REGISTRY
@@ -182,13 +184,48 @@ class ContentRegistryTest {
 
     @Test
     fun thePaletteReachesTheReferenceScale() {
-        assertTrue("the block palette must stay above 60 blocks", registeredBlocks().size >= 60)
-        assertTrue("the item registry must stay above 100 items", registeredItems().size >= 100)
-        assertTrue("the recipe book must stay above 60 recipes", CRAFTING_RECIPES.size >= 60)
+        assertTrue("the block palette must stay above 110 blocks", registeredBlocks().size >= 110)
+        assertTrue("the item registry must stay above 160 items", registeredItems().size >= 160)
+        assertTrue("the recipe book must stay above 120 recipes", CRAFTING_RECIPES.size >= 120)
         assertTrue("every mineral family must be represented", MINERAL_REGISTRY.size >= 9)
         for (tier in ToolTier.WOOD..ToolTier.AETHERITE) {
             val found = registeredItems().any { it.category == "tool" && it.toolTier == tier }
             assertTrue("no tool reaches tier $tier", found)
+        }
+    }
+
+    /** Voxels are stored in a byte array, so a block id above 127 would come back negative. */
+    @Test
+    fun everyBlockIdSurvivesTheVoxelByte() {
+        for (block in registeredBlocks()) {
+            assertTrue("block ${block.name} (${block.id}) does not fit a voxel byte", block.id in 0..127)
+        }
+    }
+
+    @Test
+    fun everyHueGetsPigmentWoolConcreteAndGlass() {
+        assertEquals("the dye palette must stay at the reference's 16 hues", 16, DYE_NAMES.size)
+        assertEquals("every hue needs a colour", DYE_NAMES.size, DYE_COLORS.size)
+        assertEquals("the hues must be distinct", DYE_NAMES.size, DYE_COLORS.toSet().size)
+
+        val crafted = CRAFTING_RECIPES.map { it.output }.toSet()
+        for (i in DYE_NAMES.indices) {
+            val hue = DYE_NAMES[i]
+            val pigment = itemDef(ItemId.DYE_WHITE + i)
+            assertTrue("hue $hue has no pigment", pigment != null)
+            assertEquals("${pigment!!.name} must be a resource", "resource", pigment.category)
+
+            val families = intArrayOf(
+                ItemId.WOOL_WHITE_ITEM + i,
+                ItemId.CONCRETE_WHITE_ITEM + i,
+                ItemId.TINTED_GLASS_WHITE_ITEM + i,
+            )
+            for (itemId in families) {
+                val item = itemDef(itemId)
+                assertTrue("hue $hue is missing a material ($itemId)", item != null)
+                assertTrue("hue $hue's ${item!!.name} places a missing block", blockDef(item.placesBlock) != null)
+                assertTrue("hue $hue's ${item.name} cannot be crafted", itemId in crafted)
+            }
         }
     }
 

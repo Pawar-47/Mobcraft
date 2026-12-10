@@ -75,7 +75,28 @@ object BlockId {
     const val LAPIS_ORE = 65
     const val REDSTONE_ORE = 66
     const val QUARTZ_ORE = 67
+
+    /** First of the 16 contiguous wool colours (white → black, see [DYE_NAMES]). */
+    const val WOOL_WHITE = 68
+    /** First of the 16 contiguous concrete colours. */
+    const val CONCRETE_WHITE = 84
+    /** First of the 16 contiguous tinted-glass colours. */
+    const val TINTED_GLASS_WHITE = 100
 }
+
+/**
+ * The 16 dye hues in the reference's classic order, with an original palette tuned so each colour
+ * stays readable as a block at 16x16 pixels. Wool, concrete and tinted glass all read from this.
+ */
+val DYE_NAMES: Array<String> = arrayOf(
+    "White", "Orange", "Magenta", "Light Blue", "Yellow", "Lime", "Pink", "Gray",
+    "Light Gray", "Cyan", "Purple", "Blue", "Brown", "Green", "Red", "Black",
+)
+
+val DYE_COLORS: IntArray = intArrayOf(
+    0xf2f2f2, 0xe08a3c, 0xc451c4, 0x7fb4e8, 0xf2d84a, 0x8fd04a, 0xe9a0b8, 0x9aa0a6,
+    0xd0d4d8, 0x3fc6c6, 0x8f56d8, 0x3f5fd8, 0x8b5a2b, 0x4f9a3f, 0xd04a3f, 0x2b2f35,
+)
 
 object ToolTier {
     const val HAND = 0
@@ -175,6 +196,12 @@ object ItemId {
     const val REDSTONE_DUST = 145
     const val QUARTZ_SHARD = 146
     const val CHARCOAL = 147
+
+    // Dye items (one per hue) and the block items of the three dyed families
+    const val DYE_WHITE = 40
+    const val WOOL_WHITE_ITEM = 148
+    const val CONCRETE_WHITE_ITEM = 164
+    const val TINTED_GLASS_WHITE_ITEM = 180
 
     // Gold and diamond tool tiers, plus the missing iron/aetherite axe and blade
     const val GOLD_PICKAXE = 211
@@ -379,6 +406,25 @@ val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(128).also { arr -
     def(BlockId.LAPIS_ORE, "Azurite Seam", 3.0, "pickaxe", ToolTier.STONE, ItemId.LAPIS_SHARD, 4, true, true, false, 85, 85, 85)
     def(BlockId.REDSTONE_ORE, "Emberdust Seam", 3.8, "pickaxe", ToolTier.IRON, ItemId.REDSTONE_DUST, 4, true, true, false, 86, 86, 86)
     def(BlockId.QUARTZ_ORE, "Quartz Seam", 2.4, "pickaxe", ToolTier.WOOD, ItemId.QUARTZ_SHARD, 2, true, true, false, 87, 87, 87)
+
+    // ---- The 16 dyed families: wool, concrete and tinted glass share one hue set
+    for (i in DYE_NAMES.indices) {
+        def(
+            BlockId.WOOL_WHITE + i, "${DYE_NAMES[i]} Wool", 0.5, "any", ToolTier.HAND,
+            ItemId.WOOL_WHITE_ITEM + i, 1, true, true, false, 88 + i, 88 + i, 88 + i,
+            placeable = ItemId.WOOL_WHITE_ITEM + i,
+        )
+        def(
+            BlockId.CONCRETE_WHITE + i, "${DYE_NAMES[i]} Concrete", 1.8, "pickaxe", ToolTier.WOOD,
+            ItemId.CONCRETE_WHITE_ITEM + i, 1, true, true, false, 104 + i, 104 + i, 104 + i,
+            placeable = ItemId.CONCRETE_WHITE_ITEM + i,
+        )
+        def(
+            BlockId.TINTED_GLASS_WHITE + i, "${DYE_NAMES[i]} Glass", 0.4, "any", ToolTier.HAND,
+            ItemId.TINTED_GLASS_WHITE_ITEM + i, 1, true, false, false, 120 + i, 120 + i, 120 + i,
+            placeable = ItemId.TINTED_GLASS_WHITE_ITEM + i,
+        )
+    }
 }
 
 fun blockDef(id: Int): BlockDef? = if (id in BLOCK_REGISTRY.indices) BLOCK_REGISTRY[id] else null
@@ -455,6 +501,14 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls<ItemDef?>(256).also { arr ->
     def(ItemId.QUARTZ_BLOCK_ITEM, "Quartz Block", "block", 64, 0xe9e5da, 82, BlockId.QUARTZ_BLOCK)
     def(ItemId.PRISMARINE_ITEM, "Tidal Prismarine", "block", 64, 0x4f9d92, 83, BlockId.PRISMARINE)
     def(ItemId.DARK_PRISMARINE_ITEM, "Deep Prismarine", "block", 64, 0x2f5f57, 84, BlockId.DARK_PRISMARINE)
+
+    // Dyes and the three dyed families (one hue set, sixteen of each material)
+    for (i in DYE_NAMES.indices) {
+        res(ItemId.DYE_WHITE + i, "${DYE_NAMES[i]} Pigment", 64, DYE_COLORS[i].toLong())
+        def(ItemId.WOOL_WHITE_ITEM + i, "${DYE_NAMES[i]} Wool", "block", 64, DYE_COLORS[i].toLong(), 88 + i, BlockId.WOOL_WHITE + i)
+        def(ItemId.CONCRETE_WHITE_ITEM + i, "${DYE_NAMES[i]} Concrete", "block", 64, DYE_COLORS[i].toLong(), 104 + i, BlockId.CONCRETE_WHITE + i)
+        def(ItemId.TINTED_GLASS_WHITE_ITEM + i, "${DYE_NAMES[i]} Glass", "block", 64, DYE_COLORS[i].toLong(), 120 + i, BlockId.TINTED_GLASS_WHITE + i)
+    }
 
     res(ItemId.COAL, "Coal", 64, 0x24262b)
     res(ItemId.COPPER_CHUNK, "Raw Copper", 64, 0xd47448)
@@ -652,4 +706,58 @@ val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
     CraftingRecipe("diamond_axe", ItemId.DIAMOND_AXE, 1, listOf(Ingredient(ItemId.DIAMOND_GEM, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
     CraftingRecipe("diamond_blade", ItemId.DIAMOND_BLADE, 1, listOf(Ingredient(ItemId.DIAMOND_GEM, 2), Ingredient(ItemId.STICK, 1)), requiresBench = true),
     CraftingRecipe("diamond_shovel", ItemId.DIAMOND_SHOVEL, 1, listOf(Ingredient(ItemId.DIAMOND_GEM, 1), Ingredient(ItemId.STICK, 2)), requiresBench = true),
-)
+) + buildList {
+    // ---- Dyeing: plant fibre becomes white wool, then each hue dyes all three materials
+    add(CraftingRecipe("weave_wool", ItemId.WOOL_WHITE_ITEM, 1, listOf(Ingredient(ItemId.GRAIN_BUNDLE, 3))))
+
+    // Base pigments come from the minerals already in the ground
+    add(CraftingRecipe("dye_white", ItemId.DYE_WHITE, 2, listOf(Ingredient(ItemId.QUARTZ_SHARD, 2))))
+    add(CraftingRecipe("dye_black", ItemId.DYE_WHITE + 15, 2, listOf(Ingredient(ItemId.COAL, 1))))
+    add(CraftingRecipe("dye_blue", ItemId.DYE_WHITE + 11, 2, listOf(Ingredient(ItemId.LAPIS_SHARD, 2))))
+    add(CraftingRecipe("dye_red", ItemId.DYE_WHITE + 14, 2, listOf(Ingredient(ItemId.REDSTONE_DUST, 2))))
+    add(CraftingRecipe("dye_green", ItemId.DYE_WHITE + 13, 2, listOf(Ingredient(ItemId.EMERALD_GEM, 1))))
+    add(CraftingRecipe("dye_yellow", ItemId.DYE_WHITE + 4, 2, listOf(Ingredient(ItemId.GOLD_NUGGET, 2))))
+    add(CraftingRecipe("dye_cyan", ItemId.DYE_WHITE + 9, 2, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 1))))
+
+    // Mixed hues, the same pairs the reference mixes
+    fun mix(id: String, hue: Int, a: Int, b: Int) =
+        add(CraftingRecipe(id, ItemId.DYE_WHITE + hue, 2, listOf(Ingredient(ItemId.DYE_WHITE + a, 1), Ingredient(ItemId.DYE_WHITE + b, 1))))
+
+    mix("dye_orange", 1, 14, 4)
+    mix("dye_lime", 5, 13, 0)
+    mix("dye_pink", 6, 14, 0)
+    mix("dye_purple", 10, 14, 11)
+    mix("dye_magenta", 2, 10, 6)
+    mix("dye_light_blue", 3, 11, 0)
+    mix("dye_gray", 7, 15, 0)
+    mix("dye_light_gray", 8, 7, 0)
+    mix("dye_brown", 12, 14, 13)
+
+    for (i in DYE_NAMES.indices) {
+        if (i > 0) {
+            add(
+                CraftingRecipe(
+                    "wool_$i", ItemId.WOOL_WHITE_ITEM + i, 1,
+                    listOf(Ingredient(ItemId.WOOL_WHITE_ITEM, 1), Ingredient(ItemId.DYE_WHITE + i, 1)),
+                ),
+            )
+        }
+        add(
+            CraftingRecipe(
+                "concrete_$i", ItemId.CONCRETE_WHITE_ITEM + i, 4,
+                listOf(
+                    Ingredient(ItemId.SAND_BLOCK, 2),
+                    Ingredient(ItemId.GRAVEL_BLOCK, 1),
+                    Ingredient(ItemId.DYE_WHITE + i, 1),
+                ),
+                requiresBench = true,
+            ),
+        )
+        add(
+            CraftingRecipe(
+                "glass_$i", ItemId.TINTED_GLASS_WHITE_ITEM + i, 2,
+                listOf(Ingredient(ItemId.CLEAR_GLASS_BLOCK, 2), Ingredient(ItemId.DYE_WHITE + i, 1)),
+            ),
+        )
+    }
+}

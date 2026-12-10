@@ -166,6 +166,33 @@ object Atlas {
         }
     }
 
+    /** Soft woven fibre: two interleaved shades of the dye, no hard pixels. */
+    private fun paintWool(tile: Int, rgb: Int) {
+        drawTile(tile) { x, y, r ->
+            val weave = (x + y) % 4 == 0 || (x - y + 16) % 4 == 0
+            shade(rgb, (if (weave) 0.90 else 1.02) * (0.94 + r * 0.12))
+        }
+    }
+
+    /** Cast concrete: almost flat, with a few pinhole pores. */
+    private fun paintConcrete(tile: Int, rgb: Int) {
+        drawTile(tile) { x, y, r ->
+            val pore = (x * 5 + y * 7) % 23 == 0
+            shade(rgb, (if (pore) 0.86 else 1.0) * (0.97 + r * 0.06))
+        }
+    }
+
+    /** Stained glass: a dark frame around a translucent pane of the dye colour. */
+    private fun paintTintedGlass(tile: Int, rgb: Int) {
+        drawTile(tile) { x, y, _ ->
+            when {
+                x == 0 || x == 15 || y == 0 || y == 15 -> flat(0x5c6672)
+                (x == 3 && y == 5) || (x == 12 && y == 9) -> blendOverBlack(rgb, 0.85)
+                else -> blendOverBlack(rgb, 0.34)
+            }
+        }
+    }
+
     /** Builds the atlas lazily and returns the shared bitmap. */
     @Volatile
     private var bitmap: Bitmap? = null
@@ -468,6 +495,14 @@ object Atlas {
             drawOre(85, 0x8c929a, 0x2f5fc4, 0x8fb8ff) // azurite
             drawOre(86, 0x8c929a, 0x9c1b12, 0xff6a4a) // emberdust
             drawOre(87, 0x8c929a, 0xd8d3c6, 0xfffdf5) // quartz
+
+            // 88..135: the three dyed families — wool, concrete and tinted glass
+            for (i in com.terravox.mobcraft.engine.DYE_COLORS.indices) {
+                val hue = com.terravox.mobcraft.engine.DYE_COLORS[i]
+                paintWool(88 + i, hue)
+                paintConcrete(104 + i, hue)
+                paintTintedGlass(120 + i, hue)
+            }
 
         painted = true
     }

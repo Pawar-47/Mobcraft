@@ -33,7 +33,8 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
   emberdust, quartz), milled planks, hewn cobble, cut stone brick, mossy stone brick, kiln brick,
   smooth stone, polished granite/andesite/diorite, mossy cobble, pressed azurite/emberdust/copper/
   iron/gold/prism-diamond/emerald/quartz/prismarine blocks, artisan bench, ore smelter, village
-  light, ruin masonry, terracotta, woven shingles, settlement pavers.
+  light, ruin masonry, terracotta, woven shingles, settlement pavers, and all 16 dye hues as wool,
+  concrete and stained glass (pigments come from the ore shards and mix like the reference).
 - Minecraft third-person camera: exact first-person pitch/yaw, 4.0-block arm with wall clip
   (front camera looks back at the player); sprint FOV kick; walk bob.
 - Touch controls follow Pocket Edition: visible virtual joystick (bottom-left), drag anywhere
@@ -69,7 +70,7 @@ farm), ancient ruins, mixed oak/birch/umbra woodland, cedar taiga, acacia steppe
 jungle trees, Aetherite as the signature original mineral.
 
 ## Content scale
-68 blocks, 102 items, 64 recipes, 10 mineral families — all original names, colours and procedural
+116 blocks, 166 items, 128 recipes, 10 mineral families — all original names, colours and procedural
 textures. The reference app ships roughly 310 blocks, 400 items and 439 recipes, so the palette is
 still the main gap (`ContentRegistryTest` pins the current floor so it cannot silently shrink).
 
