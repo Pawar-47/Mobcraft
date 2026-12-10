@@ -81,9 +81,23 @@ object CloudField {
     fun driftOffset(timeSeconds: Double): Double = timeSeconds * WIND_SPEED
 
     /**
+     * True when the cloud body at ([cellX], [cellZ]) already spans [bottom]..[top], so the wall
+     * shared with that neighbour is hidden inside the merged body. Drawing it anyway would draw the
+     * same wall twice — once per cell — which is what made merged banks look doubled inside.
+     */
+    fun covers(cellX: Int, cellZ: Int, bottom: Double, top: Double): Boolean {
+        if (!hasCloud(cellX, cellZ)) return false
+        val neighbourTop = cloudTop(cellX, cellZ)
+        val neighbourBottom = neighbourTop - cloudThickness(cellX, cellZ)
+        return neighbourTop >= top - 1e-6 && neighbourBottom <= bottom + 1e-6
+    }
+
+    /**
      * Emits the visible cloud cells around the camera as
-     * `[minX, minZ, maxX, maxZ, bottomY, topY]` world-space boxes. Neighbouring cells merge into
-     * the familiar blocky cloud shapes, and their own heights give the bank real depth.
+     * `[minX, minZ, maxX, maxZ, bottomY, topY, cellX, cellZ]` world-space boxes. Neighbouring
+     * cells merge into the familiar blocky cloud shapes, and their own heights give the bank real
+     * depth. The last two values are the cell indices, so the renderer can drop walls that a
+     * neighbour already covers instead of drawing them twice.
      */
     fun collect(camX: Double, camZ: Double, timeSeconds: Double, out: MutableList<DoubleArray>) {
         out.clear()
@@ -99,7 +113,7 @@ object CloudField {
                 val z0 = cz * CELL
                 val top = cloudTop(cx, cz)
                 val bottom = top - cloudThickness(cx, cz)
-                out.add(doubleArrayOf(x0, z0, x0 + CELL, z0 + CELL, bottom, top))
+                out.add(doubleArrayOf(x0, z0, x0 + CELL, z0 + CELL, bottom, top, cx.toDouble(), cz.toDouble()))
             }
         }
     }

@@ -193,6 +193,34 @@ object Atlas {
         }
     }
 
+    /**
+     * Java moon phase: a pale disc whose lit part faces east or west. The shadow is a second disc
+     * of the same size shifted sideways, so the terminator curves like a real phase instead of
+     * being a straight half.
+     */
+    private fun paintMoonPhase(tile: Int, phase: Int) {
+        val lit = Math.cos(2.0 * Math.PI * (phase / 8.0)) * 0.5 + 0.5
+        val waxing = phase > 4
+        val shift = (if (waxing) -1.0 else 1.0) * 2.0 * 6.2 * lit
+        drawTile(tile) { x, y, r ->
+            val dx = x - 7.5
+            val dy = y - 7.5
+            val d = sqrt(dx * dx + dy * dy)
+            if (d > 6.6) {
+                alphaColor(0xd8e2ee, 0.0)
+            } else {
+                val shadowX = dx - shift
+                val inShadow = sqrt(shadowX * shadowX + dy * dy) <= 6.6
+                if (inShadow) {
+                    alphaColor(0x10161f, 0.35)
+                } else {
+                    val crater = (x * 5 + y * 3) % 11 == 0 && r > 0.55
+                    alphaColor(if (crater) 0xc6d2e2 else 0xf2f6fc, 0.55 + r * 0.45)
+                }
+            }
+        }
+    }
+
     /** Builds the atlas lazily and returns the shared bitmap. */
     @Volatile
     private var bitmap: Bitmap? = null
@@ -372,12 +400,28 @@ object Atlas {
             paintCracks(50, 3)
             paintCracks(51, 4)
 
-            // 52: Sun, 53: Moon, 54: Cloud puffs (translucent sky billboards)
+            // 52: Sun — a white-hot core with a soft warm falloff. No ring, no spokes: the old
+            // concentric ring read as the spokes of a spinning wheel.
             drawTile(52) { x, y, r ->
-                val d = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
-                if (d > 7.2) alphaColor(0xffd24d, 0.0)
-                else if (d > 5.6) alphaColor(0xffd24d, 0.45)
-                else alphaColor(0xfff3b0, min(1.0, 0.82 + r * 0.18))
+                val dx = x - 7.5
+                val dy = y - 7.5
+                val d = sqrt(dx * dx + dy * dy) / 7.6
+                when {
+                    d > 1.0 -> alphaColor(0xfff2c0, 0.0)
+                    d > 0.42 -> {
+                        val t = (d - 0.42) / 0.58
+                        alphaColor(0xffd977, (1.0 - t) * (1.0 - t) * 0.85)
+                    }
+                    else -> alphaColor(0xfffbe8, 1.0)
+                }
+            }
+            // 146: Soft halo behind the sun disc (a radial glow, nothing else)
+            drawTile(146) { x, y, r ->
+                val dx = x - 7.5
+                val dy = y - 7.5
+                val d = sqrt(dx * dx + dy * dy) / 8.0
+                if (d >= 1.0) alphaColor(0xffe7b0, 0.0)
+                else alphaColor(0xffe7b0, (1.0 - d) * (1.0 - d) * (0.5 + r * 0.06))
             }
             drawTile(53) { x, y, r ->
                 val d = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
@@ -521,6 +565,9 @@ object Atlas {
                     else -> shade(0xc8402f, 0.9 + r * 0.16)
                 }
             }
+
+            // 138..145: the eight Java moon phases (full, gibbous, quarter, crescent, new, ...)
+            for (phase in 0 until 8) paintMoonPhase(138 + phase, phase)
 
         painted = true
     }

@@ -134,4 +134,46 @@ class CloudFieldTest {
         // A bank is wider than one cell: neighbouring cells often agree
         assertTrue("clouds must form banks, not isolated specks", clouds > open / 2)
     }
+
+    @Test
+    fun aSharedWallIsOnlyDrawnOnce() {
+        // Two neighbouring cells of equal height used to emit the same wall twice, which read as a
+        // doubled face along every seam. The renderer asks the field whether the neighbour already
+        // covers the span; that answer must be exact.
+        var merged = 0
+        for (z in -14..14) {
+            for (x in -14..14) {
+                if (!CloudField.hasCloud(x, z) || !CloudField.hasCloud(x + 1, z)) continue
+                val top = CloudField.cloudTop(x, z)
+                val bottom = top - CloudField.cloudThickness(x, z)
+                val neighbourTop = CloudField.cloudTop(x + 1, z)
+                val neighbourBottom = neighbourTop - CloudField.cloudThickness(x + 1, z)
+                val covered = CloudField.covers(x + 1, z, bottom, top)
+                assertEquals(
+                    "a wall is hidden only when the neighbour spans it",
+                    neighbourTop >= top - 1e-6 && neighbourBottom <= bottom + 1e-6,
+                    covered,
+                )
+                if (covered) merged++
+            }
+        }
+        assertTrue("neighbours must merge, otherwise the wall cull is never used", merged > 0)
+
+        // Open sky never hides a wall
+        var open: IntArray? = null
+        for (z in -30..30) {
+            for (x in -30..30) {
+                if (!CloudField.hasCloud(x, z)) {
+                    open = intArrayOf(x, z)
+                    break
+                }
+            }
+            if (open != null) break
+        }
+        assertTrue("the field must contain open sky", open != null)
+        assertTrue(
+            "an empty cell must never cover a wall",
+            !CloudField.covers(open!![0], open!![1], 140.0, 150.0),
+        )
+    }
 }

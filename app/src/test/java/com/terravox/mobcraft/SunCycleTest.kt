@@ -19,35 +19,50 @@ class SunCycleTest {
 
     @Test
     fun sunRisesInTheEastAndSetsInTheWest() {
-        val rise = dir(0.25)
+        val rise = dir(SunCycle.SUNRISE)
         assertEquals(1.0, rise[0], 1e-9)
         assertEquals(0.0, rise[1], 1e-9)
-        val set = dir(0.75)
+        val set = dir(SunCycle.SUNSET)
         assertEquals(-1.0, set[0], 1e-9)
         assertEquals(0.0, set[1], 1e-9)
     }
 
     @Test
-    fun noonSunFacesTheDefaultCameraBelowTheZenith() {
-        val noon = dir(0.5)
-        assertEquals(Math.sin(SunCycle.MAX_ELEVATION), noon[1], 1e-9)
-        assertTrue("the noon sun faces the default camera (looks down -Z)", noon[2] < 0.0)
-    }
-
-    @Test
-    fun noonSunIsInsideTheDefaultView() {
-        // Default camera: pitch -0.15 rad, vertical FOV 70 degrees, sun disc about 4.4 degrees in radius
-        val topEdgeDeg = 35.0 + Math.toDegrees(-0.15)
-        assertTrue(
-            "the noon sun must be on screen without looking up",
-            Math.toDegrees(SunCycle.MAX_ELEVATION) + 4.4 < topEdgeDeg,
-        )
+    fun theSunPassesThroughTheZenithAtNoon() {
+        // Java: the sun is directly overhead at 12:00, so its direction is straight up
+        val noon = dir(SunCycle.NOON)
+        assertEquals(0.0, noon[0], 1e-9)
+        assertEquals(1.0, noon[1], 1e-9)
+        assertEquals(1.0, SunCycle.elevation(SunCycle.NOON), 1e-9)
+        // and the moon is its exact opposite, so it is overhead at midnight
+        val midnight = dir(SunCycle.MIDNIGHT)
+        assertEquals(0.0, midnight[0], 1e-9)
+        assertEquals(-1.0, midnight[1], 1e-9)
     }
 
     @Test
     fun sunIsUpInDaylightAndMoonIsUpAtNight() {
-        assertTrue(dir(0.5)[1] > 0.3)
-        assertTrue(dir(0.0)[1] < -0.3)
+        assertTrue(dir(SunCycle.NOON)[1] > 0.3)
+        assertTrue(dir(SunCycle.MIDNIGHT)[1] < -0.3)
+    }
+
+    @Test
+    fun theClockRunsFromJavaDawn() {
+        assertEquals(6, SunCycle.clockHour(SunCycle.SUNRISE))
+        assertEquals(12, SunCycle.clockHour(SunCycle.NOON))
+        assertEquals(18, SunCycle.clockHour(SunCycle.SUNSET))
+        assertEquals(0, SunCycle.clockHour(SunCycle.MIDNIGHT))
+    }
+
+    @Test
+    fun theMoonCyclesThroughEightPhases() {
+        assertEquals(0, SunCycle.moonPhase(0))
+        assertEquals(0, SunCycle.moonPhase(8))
+        assertEquals(4, SunCycle.moonPhase(4))
+        assertEquals(7, SunCycle.moonPhase(-1))
+        assertEquals(1.0, SunCycle.moonLitFraction(0), 1e-9)
+        assertEquals(0.0, SunCycle.moonLitFraction(4), 1e-9)
+        assertTrue("a quarter moon must be half lit", SunCycle.moonLitFraction(2) in 0.4..0.6)
     }
 
     @Test
@@ -76,11 +91,12 @@ class SunCycleTest {
         val dawn = FloatArray(3)
         SunCycle.sunlightColor(SunCycle.SUNRISE + 0.005, dawn)
         val noon = FloatArray(3)
-        SunCycle.sunlightColor(0.5, noon)
+        SunCycle.sunlightColor(SunCycle.NOON, noon)
 
-        assertTrue("sunlight must stay red-led at noon", noon[0] == 1.0f)
+        assertTrue("noon sunlight must be red-led", noon[0] == 1.0f)
+        assertTrue("noon sunlight must be almost white", noon[2] > 0.9f)
         assertTrue("a low sun must be warm (low blue)", dawn[2] < noon[2] - 0.2f)
-        assertTrue("a low sun must be warmer than yellow-white", dawn[1] < noon[1])
+        assertTrue("a low sun must be warmer than white", dawn[1] < noon[1])
         assertTrue("the sun must never go negative", dawn[2] > 0.3f)
     }
 }

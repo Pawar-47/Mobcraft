@@ -7,10 +7,16 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 ## Minecraft-style gameplay & feel (original assets)
 - Voxel lighting: vertical sky light with depth falloff (dark caves) + radial lantern light,
   baked into mesher vertex colors; day/night cycle drives global brightness.
-- Sky: sun and moon billboards on a 20° arc (`SunCycle`) over a **20-minute** day/night cycle
-  (`SunCycle.DAY_SECONDS`), rotating star field, and an organic cloud field: two-octave value noise
-  banks with real gaps, per-cell altitude and thickness so the layer has depth, and a slow eastward
-  drift (0.9 blocks/s) in one dynamic buffer.
+- Sky: the Java day/night cycle over a **20-minute** day (`SunCycle.DAY_SECONDS` = 1200 s): the
+  clock starts at 06:00 with the sun on the east horizon, 12:00 puts it overhead, 18:00 sets it in the
+  west and 00:00 puts the moon (the sun's exact opposite, running the eight Java phases) overhead, so
+  the stars turn once per day with it. The sun is a bright white-hot core inside a soft halo, not a
+  flat disc, and both celestial bodies are drawn on a stable celestial billboard so they never spin as
+  they cross the zenith.
+- Clouds: an organic field of blocky cells (two-octave value noise) with real gaps between banks,
+  per-cell altitude and thickness so the layer has depth, and a slow 0.9 blocks/s eastward drift in
+  one dynamic buffer. A wall shared with a neighbour that already covers it is not emitted twice, so
+  merged banks read as one body instead of a doubled face along every seam.
 - Sunlight: directional sun light with a warm colour near the horizon fading to white at noon, a
   hemisphere ambient term (sky above, bounced ground below) so canopy tops are lit and undersides stay
   dark, a soft-penumbra sun shadow map (smooth compare, not a hard step) and per-face normals on every

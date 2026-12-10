@@ -704,7 +704,9 @@ class GLRenderer(
                     }
                     rays /= 6.0;
                     float lr = dot(rays, vec3(0.299, 0.587, 0.114));
-                    c += rays * smoothstep(0.55, 1.0, lr) * uSunScreen.z * 0.55;
+                    // Light shafts only: the sun's glow itself comes from the sky billboard and
+                    // the bloom pass, so this must never add a second, screen-space sun.
+                    c += rays * smoothstep(0.72, 1.0, lr) * uSunScreen.z * 0.18;
                 }
                 c += texture2D(uBloom, vUv).rgb * uStrength;
                 c = splitTone(c);
@@ -903,7 +905,9 @@ class GLRenderer(
     // --------------------------------------------------- sky & overlay geometry
 
     private var sunQuadVbo = 0
-    private var moonQuadVbo = 0
+    private var haloQuadVbo = 0
+    /** One quad per Java moon phase (0 = full … 4 = new). */
+    private val moonPhaseVbos = IntArray(8)
     private var cloudQuadVbo = 0
     private var cloudQuadIbo = 0
 
@@ -952,14 +956,20 @@ class GLRenderer(
 
     private fun createSkyAndOverlayGeometry() {
         val sun = makeQuadTile(52)
-        val moon = makeQuadTile(53)
-        val ids = IntArray(2)
-        GL.glGenBuffers(2, ids, 0)
+        val halo = makeQuadTile(146)
+        val moonQuads = Array(8) { makeQuadTile(138 + it) }
+        val ids = IntArray(10)
+        GL.glGenBuffers(10, ids, 0)
         sunQuadVbo = ids[0]
-        moonQuadVbo = ids[1]
-        for ((vbo, data) in listOf(Pair(sunQuadVbo, sun), Pair(moonQuadVbo, moon))) {
-            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
-            GL.glBufferData(GL.GL_ARRAY_BUFFER, data.size * 4, floatBuffer(data), GL.GL_STATIC_DRAW)
+        haloQuadVbo = ids[1]
+        for (phase in 0 until 8) moonPhaseVbos[phase] = ids[2 + phase]
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, sunQuadVbo)
+        GL.glBufferData(GL.GL_ARRAY_BUFFER, sun.size * 4, floatBuffer(sun), GL.GL_STATIC_DRAW)
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, haloQuadVbo)
+        GL.glBufferData(GL.GL_ARRAY_BUFFER, halo.size * 4, floatBuffer(halo), GL.GL_STATIC_DRAW)
+        for (phase in 0 until 8) {
+            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, moonPhaseVbos[phase])
+            GL.glBufferData(GL.GL_ARRAY_BUFFER, moonQuads[phase].size * 4, floatBuffer(moonQuads[phase]), GL.GL_STATIC_DRAW)
         }
 
         // Dynamic cloud buffer: room for every grid cell (6 verts x 8 floats each), filled per
@@ -1067,23 +1077,33 @@ class GLRenderer(
         GL.glDisableVertexAttribArray(tAcol)
     }
 
-    /** Fills a billboard model matrix (right/up/forward columns + translation). */
-    private fun billboardMatrix(out: Mat4, cx: Double, cy: Double, cz: Double, size: Double) {
-        var fx = game.camTargetX - game.camX
-        var fy = game.camTargetY - game.camY
-        var fz = game.camTargetZ - game.camZ
+    /**
+     * Billboard for a celestial body: it faces the camera, but keeps celestial north (Z) as its up
+     * axis, so the sun and moon never spin as they cross the zenith. A camera-facing billboard built
+     * from the world up axis degenerates when you look straight up at the noon sun, which is what made
+     * the sun look like a spinning wheel.
+     */
+    private fun celestialBillboard(out: Mat4, cx: Double, cy: Double, cz: Double, size: Double) {
+        var fx = cx - game.camX
+        var fy = cy - game.camY
+        var fz = cz - game.camZ
         val fl = Math.sqrt(fx * fx + fy * fy + fz * fz).coerceAtLeast(1e-6)
         fx /= fl; fy /= fl; fz /= fl
-        // right = normalize(cross(forward, up))
-        var rx = fy * 0.0 - fz * 1.0
-        var ry = fz * 0.0 - fx * 0.0
-        var rz = fx * 1.0 - fy * 0.0
-        var rl = Math.sqrt(rx * rx + ry * ry + rz * rz).coerceAtLeast(1e-6)
+        // right = normalize(cross(north, forward)) with north = (0, 0, 1)
+        var rx = -fy
+        var ry = fx
+        var rz = 0.0
+        var rl = Math.sqrt(rx * rx + ry * ry)
+        if (rl < 1e-4) {
+            // Looking straight along the north axis: fall back to the world up axis
+            rx = 1.0; ry = 0.0; rz = 0.0
+            rl = 1.0
+        }
         rx /= rl; ry /= rl; rz /= rl
-        // up = cross(right, forward)
-        val ux = ry * fz - rz * fy
-        val uy = rz * fx - rx * fz
-        val uz = rx * fy - ry * fx
+        // up = cross(forward, right)
+        val ux = fy * rz - fz * ry
+        val uy = fz * rx - fx * rz
+        val uz = fx * ry - fy * rx
         val m = out.m
         m[0] = (rx * size).toFloat(); m[1] = (ry * size).toFloat(); m[2] = (rz * size).toFloat(); m[3] = 0f
         m[4] = (ux * size).toFloat(); m[5] = (uy * size).toFloat(); m[6] = (uz * size).toFloat(); m[7] = 0f
@@ -1527,8 +1547,9 @@ class GLRenderer(
         drawSkyGradient()
 
         // ---- Sky pass (sun, moon, stars, clouds) — drawn first, depth-write off
-        val sunAngle = (game.timeOfDay - 0.25) * Math.PI * 2
-        val sunY = kotlin.math.sin(sunAngle)
+        // Java celestial angle: one full turn per day, 0 at sunrise, 0.25 at noon
+        val skyAngle = game.timeOfDay * Math.PI * 2
+        val sunY = game.sunDirY
         val sunDir = doubleArrayOf(game.sunDirX, game.sunDirY, game.sunDirZ)
         val daylight = MathUtils.clamp(sunY * 1.6 + 0.35, 0.0, 1.0)
         val nightFactor = MathUtils.clamp(-sunY * 2.4, 0.0, 1.0)
@@ -1546,11 +1567,12 @@ class GLRenderer(
         // Sun/moon/cloud tiles are translucent: blending must be on for the sky pass
         GL.glEnable(GL.GL_BLEND)
 
-        // Stars rotate with the sun around the Z axis
+        // Stars are a fixed field on the celestial sphere: they turn once per day around the
+        // north-south axis, in step with the sun and moon (Java's star rotation).
         GL.glUseProgram(lineProgram)
         modelMat.setIdentity()
-        val cz = kotlin.math.cos(sunAngle)
-        val sz = kotlin.math.sin(sunAngle)
+        val cz = kotlin.math.cos(skyAngle)
+        val sz = kotlin.math.sin(skyAngle)
         modelMat.m[0] = cz.toFloat(); modelMat.m[4] = (-sz).toFloat()
         modelMat.m[1] = sz.toFloat(); modelMat.m[5] = cz.toFloat()
         modelMat.m[12] = game.camX.toFloat(); modelMat.m[13] = game.camY.toFloat(); modelMat.m[14] = game.camZ.toFloat()
@@ -1571,24 +1593,22 @@ class GLRenderer(
             val dist = 170.0
             val sunAlpha = MathUtils.clamp(sunY * 3.0 + 0.4, 0.0, 1.0).toFloat()
             if (sunAlpha > 0.01) {
-                // Shader packs with a sun halo draw a larger, faint disc behind the sun
                 val pack = game.shaderPack()
-                if (pack.sunGlow > 0.02f) {
-                    billboardMatrix(
-                        modelMat,
-                        game.camX + sunDir[0] * dist,
-                        game.camY + sunDir[1] * dist,
-                        game.camZ + sunDir[2] * dist,
-                        26.0 * (1.0 + 1.8 * pack.sunGlow.toDouble()),
-                    )
-                    drawSkyQuad(sunQuadVbo, modelMat, sunAlpha * 0.28f * pack.sunGlow, 1.05f)
-                }
-                billboardMatrix(
+                // Halo first (large, soft), then a bright core: a sun with a glow, not a wheel
+                celestialBillboard(
                     modelMat,
                     game.camX + sunDir[0] * dist,
                     game.camY + sunDir[1] * dist,
                     game.camZ + sunDir[2] * dist,
-                    26.0,
+                    24.0 * (1.6 + 0.9 * pack.sunGlow.toDouble()),
+                )
+                drawSkyQuad(haloQuadVbo, modelMat, sunAlpha * (0.20f + 0.25f * pack.sunGlow), 1.10f)
+                celestialBillboard(
+                    modelMat,
+                    game.camX + sunDir[0] * dist,
+                    game.camY + sunDir[1] * dist,
+                    game.camZ + sunDir[2] * dist,
+                    22.0,
                 )
                 // The sun is a light source, not a lit surface: draw it unshaded
                 drawSkyQuad(sunQuadVbo, modelMat, sunAlpha, 1f)
@@ -1599,8 +1619,15 @@ class GLRenderer(
             }
             val moonAlpha = MathUtils.clamp(-sunY * 3.0 + 0.4, 0.0, 1.0).toFloat()
             if (moonAlpha > 0.01) {
-                billboardMatrix(modelMat, game.camX - sunDir[0] * dist, game.camY - sunDir[1] * dist, game.camZ - sunDir[2] * dist, 20.0)
-                drawSkyQuad(moonQuadVbo, modelMat, moonAlpha, 0.9f)
+                // Java moon phases, drawn with the same stable celestial orientation as the sun
+                celestialBillboard(
+                    modelMat,
+                    game.camX - sunDir[0] * dist,
+                    game.camY - sunDir[1] * dist,
+                    game.camZ - sunDir[2] * dist,
+                    18.0,
+                )
+                drawSkyQuad(moonPhaseVbos[game.moonPhase()], modelMat, moonAlpha, 0.9f)
             }
         }
 
@@ -1961,15 +1988,25 @@ class GLRenderer(
             val x0 = c[0].toFloat(); val z0 = c[1].toFloat()
             val x1 = c[2].toFloat(); val z1 = c[3].toFloat()
             val yBottom = c[4].toFloat(); val yTop = c[5].toFloat()
+            val cellX = c[6].toInt(); val cellZ = c[7].toInt()
             // Top catches the sky, underside stays dark, sides sit between them
             pushQuad(0.96f, x0, yTop, z0, x0, yTop, z1, x1, yTop, z1, x1, yTop, z0)
             pushQuad(0.58f, x0, yBottom, z0, x1, yBottom, z0, x1, yBottom, z1, x0, yBottom, z1)
-            // Every cell draws its own four walls: neighbours carry different heights, so skipping
-            // a wall would leave a hole where a taller body ends.
-            pushQuad(0.76f, x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
-            pushQuad(0.76f, x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
-            pushQuad(0.68f, x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
-            pushQuad(0.68f, x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
+            // A wall is drawn unless the neighbour already covers this vertical span: then it is
+            // hidden inside the merged body, and drawing it again would put the same face in the
+            // buffer twice (two blended layers along every seam between cells of equal height).
+            if (!CloudField.covers(cellX - 1, cellZ, c[4], c[5])) {
+                pushQuad(0.76f, x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
+            }
+            if (!CloudField.covers(cellX + 1, cellZ, c[4], c[5])) {
+                pushQuad(0.76f, x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
+            }
+            if (!CloudField.covers(cellX, cellZ - 1, c[4], c[5])) {
+                pushQuad(0.68f, x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
+            }
+            if (!CloudField.covers(cellX, cellZ + 1, c[4], c[5])) {
+                pushQuad(0.68f, x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
+            }
         }
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
         GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, vi * 4, floatBuffer(cloudVerts, vi))

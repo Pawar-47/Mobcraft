@@ -174,7 +174,7 @@ class VoxelGame(
     private var hungerTick = 0.0
     var isDead = false
         private set
-    var timeOfDay = 0.34
+    var timeOfDay = 0.06
         private set
     private var currentTarget: VoxelHit? = null
     private var currentSettlerTarget: SettlerEntity? = null
@@ -333,7 +333,7 @@ class VoxelGame(
         velX = 0.0; velY = 0.0; velZ = 0.0
         health = savedState?.health ?: 20
         hunger = savedState?.hunger ?: 20
-        timeOfDay = savedState?.timeOfDay ?: 0.34
+        timeOfDay = savedState?.timeOfDay ?: 0.06
         isDead = false
 
         if (savedState != null) {
@@ -668,7 +668,8 @@ class VoxelGame(
     fun trySleep(): Boolean {
         if (mode != GameMode.SURVIVAL || isDead) return false
         if (!isNightFlag) return false
-        timeOfDay = 0.25
+        // Java sleeping: the night is skipped to dawn (06:00)
+        timeOfDay = SunCycle.SUNRISE
         health = Math.min(20, health + 2)
         return true
     }
@@ -1242,6 +1243,9 @@ class VoxelGame(
         stepLag = StepClimb.afterStep(stepLag, step)
     }
 
+    /** Java moon phase for the current day (0 = full moon), used by the sky pass. */
+    fun moonPhase(): Int = SunCycle.moonPhase((cloudTime / SunCycle.DAY_SECONDS).toLong())
+
     private fun updatePlayer(dt: Double) {
         if (isDead) return
 
@@ -1570,20 +1574,21 @@ class VoxelGame(
     // ------------------------------------------------------------------- sky
 
     private fun updateSkyAndSun(dt: Double): Boolean {
-        timeOfDay = SunCycle.advance(timeOfDay, dt) // 20 minute full day/night cycle
-        val sunAngle = (timeOfDay - 0.25) * Math.PI * 2
-        val sunY = sin(sunAngle)
+        // Java day: 20 real minutes, one full turn of the celestial sphere
+        timeOfDay = SunCycle.advance(timeOfDay, dt)
+        // Sun elevation: +1 overhead at noon, 0 at sunrise/sunset, -1 at midnight
+        val sunY = SunCycle.elevation(timeOfDay)
         val sunDir = DoubleArray(3)
         SunCycle.direction(timeOfDay, sunDir)
         sunDirX = sunDir[0]; sunDirY = sunDir[1]; sunDirZ = sunDir[2]
-        sunStrength = MathUtils.clamp(sunY * 3.0, 0.0, 1.0).toFloat()
+        sunStrength = MathUtils.clamp(sunY * 5.0, 0.0, 1.0).toFloat()
         SunCycle.sunlightColor(timeOfDay, sunLightScratch)
         sunLightR = sunLightScratch[0]
         sunLightG = sunLightScratch[1]
         sunLightB = sunLightScratch[2]
 
-        val daylight = MathUtils.clamp(sunY * 1.6 + 0.35, 0.0, 1.0)
-        val duskFactor = Math.exp(-Math.pow(sunY * 4.2, 2.0))
+        val daylight = MathUtils.clamp(sunY * 2.0 + 0.45, 0.0, 1.0)
+        val duskFactor = Math.exp(-Math.pow((sunY - 0.02) * 4.2, 2.0))
 
         val headBlock = getBlockAt(
             Math.floor(camX).toInt(),
@@ -1804,7 +1809,7 @@ class VoxelGame(
             hudTimer = 0.12
             val col = localGen.sampleColumn(Math.floor(playerX).toInt(), Math.floor(playerZ).toInt())
             val bDef = biomeDef(col.biome)
-            val hour = Math.floor(timeOfDay * 24).toInt()
+            val hour = SunCycle.clockHour(timeOfDay)
             val timeLabel = when {
                 hour in 6..11 -> "Morning"
                 hour in 12..16 -> "Midday"

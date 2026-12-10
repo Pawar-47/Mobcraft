@@ -18,8 +18,8 @@ enum class Precipitation { NONE, RAIN, SNOW }
  * fires the thunder, [GLRenderer] turns the emitted drops into streaks.
  */
 object Weather {
-    /** One in-game day in seconds of elapsed game time (the sky cycle is ~6 real minutes). */
-    const val DAY_SECONDS = 360.0
+    /** One in-game day in seconds of elapsed game time (the sky cycle is 20 real minutes). */
+    const val DAY_SECONDS = 1200.0
 
     /** Days that roll below this stay dry: roughly half of them. */
     const val DRY_THRESHOLD = 0.52
