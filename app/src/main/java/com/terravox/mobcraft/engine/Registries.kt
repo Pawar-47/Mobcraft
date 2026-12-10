@@ -82,6 +82,8 @@ object BlockId {
     const val CONCRETE_WHITE = 84
     /** First of the 16 contiguous tinted-glass colours. */
     const val TINTED_GLASS_WHITE = 100
+    /** Woven bedroll: tapping it at night sleeps through to sunrise. */
+    const val BEDROLL = 116
 }
 
 /**
@@ -202,6 +204,7 @@ object ItemId {
     const val WOOL_WHITE_ITEM = 148
     const val CONCRETE_WHITE_ITEM = 164
     const val TINTED_GLASS_WHITE_ITEM = 180
+    const val BEDROLL_ITEM = 196
 
     // Gold and diamond tool tiers, plus the missing iron/aetherite axe and blade
     const val GOLD_PICKAXE = 211
@@ -425,6 +428,12 @@ val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(128).also { arr -
             placeable = ItemId.TINTED_GLASS_WHITE_ITEM + i,
         )
     }
+
+    // ---- Bedroll: the night skip, so a survival night can be slept through like the reference
+    def(
+        BlockId.BEDROLL, "Woven Bedroll", 0.4, "any", ToolTier.HAND, ItemId.BEDROLL_ITEM, 1,
+        true, true, false, 136, 136, 136, placeable = ItemId.BEDROLL_ITEM,
+    )
 }
 
 fun blockDef(id: Int): BlockDef? = if (id in BLOCK_REGISTRY.indices) BLOCK_REGISTRY[id] else null
@@ -509,6 +518,8 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls<ItemDef?>(256).also { arr ->
         def(ItemId.CONCRETE_WHITE_ITEM + i, "${DYE_NAMES[i]} Concrete", "block", 64, DYE_COLORS[i].toLong(), 104 + i, BlockId.CONCRETE_WHITE + i)
         def(ItemId.TINTED_GLASS_WHITE_ITEM + i, "${DYE_NAMES[i]} Glass", "block", 64, DYE_COLORS[i].toLong(), 120 + i, BlockId.TINTED_GLASS_WHITE + i)
     }
+
+    def(ItemId.BEDROLL_ITEM, "Woven Bedroll", "block", 16, 0xd8c4a8, 136, BlockId.BEDROLL)
 
     res(ItemId.COAL, "Coal", 64, 0x24262b)
     res(ItemId.COPPER_CHUNK, "Raw Copper", 64, 0xd47448)
@@ -732,6 +743,9 @@ val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
     mix("dye_gray", 7, 15, 0)
     mix("dye_light_gray", 8, 7, 0)
     mix("dye_brown", 12, 14, 13)
+
+    // Bedroll: three wool over three planks, the overnight shelter of a survival night
+    add(CraftingRecipe("bedroll", ItemId.BEDROLL_ITEM, 1, listOf(Ingredient(ItemId.WOOL_WHITE_ITEM, 3), Ingredient(ItemId.PLANKS, 3)), requiresBench = true))
 
     for (i in DYE_NAMES.indices) {
         if (i > 0) {

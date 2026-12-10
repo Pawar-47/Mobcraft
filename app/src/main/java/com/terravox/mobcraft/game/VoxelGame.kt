@@ -645,6 +645,19 @@ class VoxelGame(
         tryPlaceOrUse()
     }
 
+    /**
+     * Sleeping in a bedroll: in survival, at night, this fast-forwards the sky to sunrise and
+     * restores a little health — the reference's night skip. Returns false when there is nothing
+     * to sleep through (daytime, creative mode, or dead).
+     */
+    fun trySleep(): Boolean {
+        if (mode != GameMode.SURVIVAL || isDead) return false
+        if (!isNightFlag) return false
+        timeOfDay = 0.25
+        health = Math.min(20, health + 2)
+        return true
+    }
+
     fun triggerInteract() {
         tryPlaceOrUse()
     }
@@ -884,6 +897,12 @@ class VoxelGame(
         val target = currentTarget
         if (target != null && (target.blockId == BlockId.CRAFT_BENCH || target.blockId == BlockId.SMELTER)) {
             callbacks.onToggleInventory()
+            return
+        }
+
+        // 2b. A bedroll at night sleeps through to sunrise
+        if (target != null && target.blockId == BlockId.BEDROLL) {
+            if (trySleep()) sfx.playCraft()
             return
         }
 

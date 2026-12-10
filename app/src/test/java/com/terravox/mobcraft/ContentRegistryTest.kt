@@ -203,6 +203,20 @@ class ContentRegistryTest {
     }
 
     @Test
+    fun theBedrollIsCraftableAndSleepsTheNightAway() {
+        val item = itemDef(ItemId.BEDROLL_ITEM)
+        assertTrue("the bedroll item is missing", item != null)
+        assertEquals(BlockId.BEDROLL, item!!.placesBlock)
+        assertTrue(
+            "the bedroll cannot be crafted",
+            CRAFTING_RECIPES.any { it.output == ItemId.BEDROLL_ITEM },
+        )
+        val block = blockDef(BlockId.BEDROLL)
+        assertTrue("the bedroll block is missing", block != null)
+        assertTrue("the bedroll must be a solid, placeable block", block!!.isSolid && block.placeableItem == ItemId.BEDROLL_ITEM)
+    }
+
+    @Test
     fun everyHueGetsPigmentWoolConcreteAndGlass() {
         assertEquals("the dye palette must stay at the reference's 16 hues", 16, DYE_NAMES.size)
         assertEquals("every hue needs a colour", DYE_NAMES.size, DYE_COLORS.size)

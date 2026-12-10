@@ -504,6 +504,15 @@ object Atlas {
                 paintTintedGlass(120 + i, hue)
             }
 
+            // 136: bedroll — striped cloth with a pale pillow band at one edge
+            drawTile(136) { x, y, r ->
+                when {
+                    y < 4 -> shade(0xf2efe6, 0.96 + r * 0.06)
+                    (x + y) % 6 == 0 -> shade(0xa8503f, 0.9 + r * 0.12)
+                    else -> shade(0xd8c4a8, 0.9 + r * 0.14)
+                }
+            }
+
         painted = true
     }
 

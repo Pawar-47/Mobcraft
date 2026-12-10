@@ -44,7 +44,8 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
   creative) with a SNEAK toggle and a dedicated ▼ descend button while flying; INV opens the
   inventory; camera view and graphics live in the pause settings.
 - Survival: health, hunger drain & regen, fall damage, red damage flash, death/respawn,
-  27-slot inventory with slot swapping, crafting/smelting recipes, creative flight mode.
+  27-slot inventory with slot swapping, crafting/smelting recipes, creative flight mode, and a woven
+  bedroll that sleeps a survival night through to sunrise.
 - Settings panel: render distance (2-16 chunks), device tier, and the five shader packs above,
   all of which switch at runtime without a restart.
 - Per-biome water: the mesher bakes each biome's own water tint (deep sapphire oceans, murky green
@@ -71,7 +72,7 @@ farm), ancient ruins, mixed oak/birch/umbra woodland, cedar taiga, acacia steppe
 jungle trees, Aetherite as the signature original mineral.
 
 ## Content scale
-116 blocks, 166 items, 128 recipes, 10 mineral families — all original names, colours and procedural
+117 blocks, 167 items, 129 recipes, 10 mineral families — all original names, colours and procedural
 textures. The reference app ships roughly 310 blocks, 400 items and 439 recipes, so the palette is
 still the main gap (`ContentRegistryTest` pins the current floor so it cannot silently shrink).
 
