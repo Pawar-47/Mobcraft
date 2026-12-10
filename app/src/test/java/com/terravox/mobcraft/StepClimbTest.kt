@@ -39,6 +39,7 @@ class StepClimbTest {
         var lag = 0.0
         repeat(12) { lag = StepClimb.afterStep(lag, StepClimb.STEP_HEIGHT) }
         assertTrue("a run of steps must clamp the lag", lag <= StepClimb.MAX_LAG + 1e-9)
+        assertTrue("a single step must fit under the clamp", StepClimb.MAX_LAG >= StepClimb.STEP_HEIGHT)
         assertTrue("the clamp must still read as a climb", StepClimb.MAX_LAG > 0.5)
         assertTrue("the stride blend must stay normalised", StepClimb.strideBlend(lag) in 0.0..1.0)
         assertTrue("the glide must be quick enough to feel responsive", StepClimb.GLIDE_SECONDS < 0.4)

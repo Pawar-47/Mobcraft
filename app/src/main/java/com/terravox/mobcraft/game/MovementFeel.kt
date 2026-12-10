@@ -57,8 +57,8 @@ object StepClimb {
     /** Height the character steps over without jumping (one block plus the collision margin). */
     const val STEP_HEIGHT = 1.02
 
-    /** Largest lag the camera may carry after a run of steps (so a stair climb stays readable). */
-    const val MAX_LAG = 0.9
+    /** Largest lag the camera may carry after a run of steps (one full step, plus a little). */
+    const val MAX_LAG = 1.75
 
     /** Time constant of the glide, in seconds (about 0.16 s to settle most of a step). */
     const val GLIDE_SECONDS = 0.16
