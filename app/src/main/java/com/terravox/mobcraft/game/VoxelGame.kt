@@ -4,6 +4,7 @@ import com.terravox.mobcraft.engine.BiomeId
 import com.terravox.mobcraft.engine.BIOME_REGISTRY
 import com.terravox.mobcraft.engine.BiomeDef
 import com.terravox.mobcraft.engine.BlockId
+import com.terravox.mobcraft.engine.waterTintFor
 import com.terravox.mobcraft.engine.CHUNK_SIZE
 import com.terravox.mobcraft.engine.SETTLEMENT_GRID_CHUNKS
 import com.terravox.mobcraft.engine.SEA_LEVEL
@@ -1429,7 +1430,16 @@ class VoxelGame(
         )
         isUnderwaterNow = headBlock == BlockId.WATER
         if (isUnderwaterNow) {
-            skyR = 0x16 / 255f; skyG = 0x4a / 255f; skyB = 0x70 / 255f
+            // Underwater atmosphere follows the biome's water tint, so a swamp dive feels
+            // different from an ocean or a frozen lake (the tint the mesher also bakes).
+            val headBiome = localGen.sampleColumn(
+                Math.floor(camX).toInt(),
+                Math.floor(camZ).toInt(),
+            ).biome
+            val wt = waterTintFor(headBiome)
+            skyR = (wt[0] * 0.55f + 0.02f).coerceIn(0f, 1f)
+            skyG = (wt[1] * 0.55f + 0.05f).coerceIn(0f, 1f)
+            skyB = (wt[2] * 0.55f + 0.10f).coerceIn(0f, 1f)
             fogR = skyR; fogG = skyG; fogB = skyB
             fogNear = 2f; fogFar = 26f
         } else {

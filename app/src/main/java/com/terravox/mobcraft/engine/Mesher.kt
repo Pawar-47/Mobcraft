@@ -346,6 +346,8 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                             if (neighbor == BlockId.WATER || (neighborDef?.isOpaque ?: false)) continue
                             val baseVert = b.wPos.size / 3
                             val cellLight = lighting.cellLight(lx + dx, yIdx + dy, lz + dz)
+                            // Water takes the biome's tint, so seas, swamps and frozen lakes differ
+                            val wt = waterTintFor(biome.id)
 
                             for (c in 0 until 4) {
                                 val (cx, cy, cz) = face.corners[c]
@@ -355,9 +357,9 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                                 val (cu, cv) = face.uvs[c]
                                 b.wUv.add((if (cu == 0) u0 else u1).toFloat())
                                 b.wUv.add((if (cv == 0) v0 else v1).toFloat())
-                                b.wCol.add((0.24 * face.shade * cellLight).toFloat())
-                                b.wCol.add((0.56 * face.shade * cellLight).toFloat())
-                                b.wCol.add((0.85 * face.shade * cellLight).toFloat()); b.wNrm.add(face.dirX.toFloat()); b.wNrm.add(face.dirY.toFloat()); b.wNrm.add(face.dirZ.toFloat())
+                                b.wCol.add((wt[0] * face.shade * cellLight).toFloat())
+                                b.wCol.add((wt[1] * face.shade * cellLight).toFloat())
+                                b.wCol.add((wt[2] * face.shade * cellLight).toFloat()); b.wNrm.add(face.dirX.toFloat()); b.wNrm.add(face.dirY.toFloat()); b.wNrm.add(face.dirZ.toFloat())
                             }
                             b.wIdx.add(baseVert); b.wIdx.add(baseVert + 1); b.wIdx.add(baseVert + 2)
                             b.wIdx.add(baseVert); b.wIdx.add(baseVert + 2); b.wIdx.add(baseVert + 3)

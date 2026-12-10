@@ -378,6 +378,30 @@ val BIOME_REGISTRY: Array<BiomeDef> = arrayOf(
 
 fun biomeDef(id: Int): BiomeDef = if (id in BIOME_REGISTRY.indices) BIOME_REGISTRY[id] else BIOME_REGISTRY[BiomeId.PLAINS]
 
+/**
+ * Per-biome water surface tint (RGB 0..1), read by the mesher when it bakes water vertices.
+ * Original palette tuned to each biome's mood — swamps are murky, oceans deep, tropics vivid.
+ */
+val BIOME_WATER_TINT: Array<FloatArray> = arrayOf(
+    floatArrayOf(0.09f, 0.42f, 0.72f), // OCEAN — deep sapphire
+    floatArrayOf(0.13f, 0.55f, 0.78f), // BEACH — shallow tropical
+    floatArrayOf(0.26f, 0.58f, 0.85f), // PLAINS — sky-reflected
+    floatArrayOf(0.10f, 0.48f, 0.70f), // FOREST — cool teal
+    floatArrayOf(0.15f, 0.38f, 0.48f), // TAIGA — cold steel
+    floatArrayOf(0.45f, 0.65f, 0.78f), // TUNDRA — icy pale
+    floatArrayOf(0.20f, 0.55f, 0.52f), // DESERT — warm jade
+    floatArrayOf(0.20f, 0.50f, 0.55f), // SAVANNA — dusty blue-green
+    floatArrayOf(0.30f, 0.38f, 0.24f), // SWAMP — murky reed green
+    floatArrayOf(0.05f, 0.35f, 0.75f), // PEAKS — glacial deep
+    floatArrayOf(0.25f, 0.48f, 0.50f), // MESA — desert river
+    floatArrayOf(0.08f, 0.60f, 0.72f), // JUNGLE — vivid lagoon
+)
+
+fun waterTintFor(biomeId: Int): FloatArray =
+    if (biomeId in BIOME_WATER_TINT.indices) BIOME_WATER_TINT[biomeId]
+    else BIOME_WATER_TINT[BiomeId.PLAINS]
+
+
 val MINERAL_REGISTRY: List<MineralRule> = listOf(
     // Vein counts roughly doubled so deposits appear in ordinary exploration, not only deep digging
     MineralRule(BlockId.COAL_ORE, "Coal", -12, 92, 8, 14, BlockId.STONE),
