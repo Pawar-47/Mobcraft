@@ -379,13 +379,14 @@ val BIOME_REGISTRY: Array<BiomeDef> = arrayOf(
 fun biomeDef(id: Int): BiomeDef = if (id in BIOME_REGISTRY.indices) BIOME_REGISTRY[id] else BIOME_REGISTRY[BiomeId.PLAINS]
 
 val MINERAL_REGISTRY: List<MineralRule> = listOf(
-    MineralRule(BlockId.COAL_ORE, "Coal", -12, 92, 8, 7, BlockId.STONE),
-    MineralRule(BlockId.COPPER_ORE, "Copper", 4, 72, 7, 6, BlockId.STONE, mountainBonus = 2),
-    MineralRule(BlockId.IRON_ORE, "Iron", -14, 56, 6, 6, BlockId.STONE),
-    MineralRule(BlockId.GOLD_ORE, "Gold", -14, 28, 4, 3, BlockId.STONE),
-    MineralRule(BlockId.EMERALD_ORE, "Emerald", 8, 64, 2, 2, BlockId.STONE, onlyMountains = true),
-    MineralRule(BlockId.AETHERITE_ORE, "Aetherite", -15, 22, 4, 3, BlockId.DEEP_SLATE),
-    MineralRule(BlockId.DIAMOND_ORE, "Diamond", -15, 10, 3, 2, BlockId.DEEP_SLATE),
+    // Vein counts roughly doubled so deposits appear in ordinary exploration, not only deep digging
+    MineralRule(BlockId.COAL_ORE, "Coal", -12, 92, 8, 14, BlockId.STONE),
+    MineralRule(BlockId.COPPER_ORE, "Copper", 4, 72, 7, 12, BlockId.STONE, mountainBonus = 2),
+    MineralRule(BlockId.IRON_ORE, "Iron", -14, 56, 6, 12, BlockId.STONE),
+    MineralRule(BlockId.GOLD_ORE, "Gold", -14, 28, 4, 5, BlockId.STONE),
+    MineralRule(BlockId.EMERALD_ORE, "Emerald", 8, 64, 2, 4, BlockId.STONE, onlyMountains = true),
+    MineralRule(BlockId.AETHERITE_ORE, "Aetherite", -15, 22, 4, 4, BlockId.DEEP_SLATE),
+    MineralRule(BlockId.DIAMOND_ORE, "Diamond", -15, 10, 3, 3, BlockId.DEEP_SLATE),
 )
 
 val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(

@@ -58,6 +58,16 @@ class Mat4 {
         m[15] = 1f
     }
 
+    fun setOrtho(left: Double, right: Double, bottom: Double, top: Double, near: Double, far: Double) {
+        setIdentity()
+        m[0] = (2.0 / (right - left)).toFloat()
+        m[5] = (2.0 / (top - bottom)).toFloat()
+        m[10] = (-2.0 / (far - near)).toFloat()
+        m[12] = (-(right + left) / (right - left)).toFloat()
+        m[13] = (-(top + bottom) / (top - bottom)).toFloat()
+        m[14] = (-(far + near) / (far - near)).toFloat()
+    }
+
     fun setFrom(other: Mat4) {
         System.arraycopy(other.m, 0, m, 0, 16)
     }

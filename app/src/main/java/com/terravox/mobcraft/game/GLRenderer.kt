@@ -51,6 +51,31 @@ class GLRenderer(
     private var tApos = 0
     private var tAuv = 0
     private var tAcol = 0
+    private var tAnrm = 0
+    private var tUlightVp = 0
+    private var tUchunkOrigin = 0
+    private var tUsunDir = 0
+    private var tUsunStrength = 0
+    private var tUsunShade = 0
+    private var tUshadowOn = 0
+    private var tUshadow = 0
+
+    // Sun shadow map: opaque terrain drawn from the sun, sampled by the terrain shader
+    private val SHADOW_SIZE = 1024
+    private val SHADOW_EXTENT = 56.0
+    private val SHADOW_DIST = 120.0
+    private val SHADOW_RANGE = 64.0
+    private val TERRAIN_STRIDE = 44 // pos3 uv2 col3 nrm3 floats
+    private var shadowProgram = 0
+    private var shUmvp = 0
+    private var shApos = 0
+    private var shadowFbo = 0
+    private var shadowTex = 0
+    private var shadowReady = false
+    private var shadowActive = false
+    private val lightView = Mat4()
+    private val lightProj = Mat4()
+    private val lightVp = Mat4()
 
     // Solid uniforms/attribs
     private var sUvp = 0
@@ -127,6 +152,90 @@ class GLRenderer(
     private var cSunScreen = 0
     private var cApos = 0
 
+    /** Creates the sun shadow target (RGBA8 colour + depth renderbuffer). Falls back to no shadows. */
+    private fun createShadowTarget() {
+        try {
+            val tex = IntArray(1)
+            GL.glGenTextures(1, tex, 0)
+            shadowTex = tex[0]
+            GL.glBindTexture(GL.GL_TEXTURE_2D, shadowTex)
+            GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA, SHADOW_SIZE, SHADOW_SIZE, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, null)
+            // Depth is packed into bytes, so sampling must be exact (never interpolated)
+            GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MIN_FILTER, GL.GL_NEAREST)
+            GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_NEAREST)
+            GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE)
+            GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, GL.GL_CLAMP_TO_EDGE)
+            val fbo = IntArray(1)
+            GL.glGenFramebuffers(1, fbo, 0)
+            shadowFbo = fbo[0]
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, shadowFbo)
+            GL.glFramebufferTexture2D(GL.GL_FRAMEBUFFER, GL.GL_COLOR_ATTACHMENT0, GL.GL_TEXTURE_2D, shadowTex, 0)
+            val rb = IntArray(1)
+            GL.glGenRenderbuffers(1, rb, 0)
+            GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, rb[0])
+            GL.glRenderbufferStorage(GL.GL_RENDERBUFFER, GL.GL_DEPTH_COMPONENT16, SHADOW_SIZE, SHADOW_SIZE)
+            GL.glFramebufferRenderbuffer(GL.GL_FRAMEBUFFER, GL.GL_DEPTH_ATTACHMENT, GL.GL_RENDERBUFFER, rb[0])
+            val status = GL.glCheckFramebufferStatus(GL.GL_FRAMEBUFFER)
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
+            shadowReady = status == GL.GL_FRAMEBUFFER_COMPLETE
+            if (!shadowReady) lastError = "shadow map incomplete: $status"
+        } catch (t: Throwable) {
+            shadowReady = false
+            lastError = "shadow map: ${t.message}"
+        }
+    }
+
+    /** Renders the opaque terrain from the sun into the shadow map, while the sun is up. */
+    private fun renderShadowPass() {
+        shadowActive = false
+        if (!shadowReady || game.sunStrength < 0.05f) return
+        // Light camera: orthographic, centred on the player and snapped to shadow texels
+        // (approximate in light space, but it stops the shadows from shimmering as you walk)
+        val texel = SHADOW_EXTENT * 2.0 / SHADOW_SIZE
+        val cx = Math.floor(game.playerX / texel) * texel
+        val cy = Math.floor(game.playerY / texel) * texel
+        val cz = Math.floor(game.playerZ / texel) * texel
+        lightView.setLookAt(
+            cx + game.sunDirX * SHADOW_DIST, cy + game.sunDirY * SHADOW_DIST, cz + game.sunDirZ * SHADOW_DIST,
+            cx, cy, cz,
+            0.0, 1.0, 0.0,
+        )
+        lightProj.setOrtho(-SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT, SHADOW_EXTENT, 1.0, SHADOW_DIST * 2.0)
+        Mat4.multiply(lightVp, lightProj, lightView)
+        shadowActive = true
+
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, shadowFbo)
+        GL.glViewport(0, 0, SHADOW_SIZE, SHADOW_SIZE)
+        GL.glClearColor(1f, 1f, 1f, 1f) // packed depth 1.0 = nothing in the way
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
+        GL.glDisable(GL.GL_BLEND)
+        GL.glDisable(GL.GL_CULL_FACE)
+        GL.glDepthMask(true)
+        GL.glUseProgram(shadowProgram)
+        for (col in columnsGl.values) {
+            val ox = col.cx * CHUNK_SIZE.toDouble()
+            val oz = col.cz * CHUNK_SIZE.toDouble()
+            val mx = ox + 8.0 - game.playerX
+            val mz = oz + 8.0 - game.playerZ
+            if (mx * mx + mz * mz > SHADOW_RANGE * SHADOW_RANGE) continue
+            Mat4.composeTs(tmpMat, ox, 0.0, oz, 1.0)
+            Mat4.multiply(scratchMat, lightVp, tmpMat)
+            GL.glUniformMatrix4fv(shUmvp, 1, false, scratchMat.m, 0)
+            for (sub in col.subs) {
+                if (sub.opaqueCount == 0) continue
+                GL.glBindBuffer(GL.GL_ARRAY_BUFFER, sub.opaqueVbo)
+                GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, sub.opaqueIbo)
+                GL.glEnableVertexAttribArray(shApos)
+                GL.glVertexAttribPointer(shApos, 3, GL.GL_FLOAT, false, TERRAIN_STRIDE, 0)
+                GL.glDrawElements(GL.GL_TRIANGLES, sub.opaqueCount, GL.GL_UNSIGNED_INT, 0)
+                GL.glDisableVertexAttribArray(shApos)
+            }
+        }
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
+        GL.glViewport(0, 0, surfaceW, surfaceH)
+        GL.glEnable(GL.GL_CULL_FACE)
+    }
+
     // ---------------------------------------------------------------- geometry
 
     private var cubeVbo = 0
@@ -201,11 +310,16 @@ class GLRenderer(
             uniform mat4 uMvp;
             uniform vec2 uFogRange;
             uniform vec2 uUvOffset;
+            uniform mat4 uLightVp;
+            uniform vec3 uChunkOrigin;
             attribute vec3 aPos;
             attribute vec2 aUv;
             attribute vec3 aCol;
+            attribute vec3 aNrm;
             varying vec2 vUv;
             varying vec3 vCol;
+            varying vec3 vNrm;
+            varying vec3 vLight;
             varying float vFog;
             void main() {
                 // aPos is chunk-local, so fog distance must come from the projected vertex,
@@ -214,17 +328,25 @@ class GLRenderer(
                 gl_Position = clip;
                 vUv = aUv + uUvOffset;
                 vCol = aCol;
+                vNrm = aNrm;
+                // Position in the sun's clip space, for the shadow map lookup
+                vLight = (uLightVp * vec4(aPos + uChunkOrigin, 1.0)).xyz * 0.5 + 0.5;
                 float d = max(0.0, clip.w); // view-space depth (clip.w = -viewZ here)
                 vFog = clamp((d - uFogRange.x) / max(0.001, uFogRange.y - uFogRange.x), 0.0, 1.0);
             }
         """.trimIndent()
 
         val terrainFs = """
-            precision mediump float;
+            precision highp float;
             uniform sampler2D uTex;
+            uniform sampler2D uShadow;
             uniform vec3 uFogColor;
             uniform vec3 uLightMul;
             uniform float uAlpha;
+            uniform float uShadowOn;
+            uniform vec3 uSunDir;
+            uniform float uSunStrength;
+            uniform float uSunShade;
             // Shader-pack colour grading (exposure, contrast, saturation, warm/cool balance)
             uniform float uExposure;
             uniform float uContrast;
@@ -236,7 +358,23 @@ class GLRenderer(
             uniform vec2 uResolution;
             varying vec2 vUv;
             varying vec3 vCol;
+            varying vec3 vNrm;
+            varying vec3 vLight;
             varying float vFog;
+            // Sun shadow map: 3x3 filter over the packed depth (1024 must match SHADOW_SIZE)
+            float shadowVisibility(vec3 l) {
+                if (uShadowOn < 0.5) return 1.0;
+                if (l.x < 0.0 || l.x > 1.0 || l.y < 0.0 || l.y > 1.0 || l.z > 1.0) return 1.0;
+                float vis = 0.0;
+                for (int i = -1; i <= 1; i++) {
+                    for (int j = -1; j <= 1; j++) {
+                        vec2 uv = l.xy + vec2(float(i), float(j)) / 1024.0;
+                        float d = dot(texture2D(uShadow, uv), vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));
+                        vis += (l.z - 0.0025 > d) ? 0.0 : 1.0;
+                    }
+                }
+                return vis / 9.0;
+            }
             vec3 grade(vec3 c) {
                 c *= uExposure;
                 float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -253,7 +391,13 @@ class GLRenderer(
             void main() {
                 vec4 tex = texture2D(uTex, vUv);
                 if (tex.a < 0.02) discard;
-                vec3 c = grade(tex.rgb * vCol * uLightMul);
+                // Directional sunlight: N.L on the face normal, reduced where the sun's depth map
+                // shows something in the way. Passes without normals keep uSunShade at 0.
+                float len = max(length(vNrm), 0.0001);
+                float ndl = max(dot(vNrm, uSunDir) / len, 0.0);
+                float k = uSunStrength * uSunShade;
+                float dirFactor = mix(1.0, 0.7 + 0.5 * ndl * shadowVisibility(vLight), k);
+                vec3 c = grade(tex.rgb * vCol * uLightMul * dirFactor);
                 c = mix(c, filmic(c), uFilmic);
                 if (uVignette > 0.001) {
                     vec2 q = gl_FragCoord.xy / uResolution - 0.5;
@@ -376,6 +520,27 @@ class GLRenderer(
         solidProgram = linkProgram(solidVs, solidFs)
         lineProgram = linkProgram(lineVs, lineFs)
         skyProgram = linkProgram(skyVs, skyFs)
+
+        // Shadow pass: writes depth into RGBA bytes (no depth-texture support needed on GLES 3.0)
+        val shadowVs = """
+            uniform mat4 uLightMvp;
+            attribute vec3 aPos;
+            void main() {
+                gl_Position = uLightMvp * vec4(aPos, 1.0);
+            }
+        """.trimIndent()
+        val shadowFs = """
+            precision highp float;
+            void main() {
+                vec4 enc = fract(gl_FragCoord.z * vec4(1.0, 255.0, 65025.0, 16581375.0));
+                enc -= enc.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);
+                gl_FragColor = enc;
+            }
+        """.trimIndent()
+        shadowProgram = linkProgram(shadowVs, shadowFs)
+        shUmvp = GL.glGetUniformLocation(shadowProgram, "uLightMvp")
+        shApos = GL.glGetAttribLocation(shadowProgram, "aPos")
+        createShadowTarget()
         run {
             // Fullscreen triangle pair in clip space
             val quad = floatArrayOf(
@@ -524,6 +689,14 @@ class GLRenderer(
         tApos = GL.glGetAttribLocation(terrainProgram, "aPos")
         tAuv = GL.glGetAttribLocation(terrainProgram, "aUv")
         tAcol = GL.glGetAttribLocation(terrainProgram, "aCol")
+        tAnrm = GL.glGetAttribLocation(terrainProgram, "aNrm")
+        tUlightVp = GL.glGetUniformLocation(terrainProgram, "uLightVp")
+        tUchunkOrigin = GL.glGetUniformLocation(terrainProgram, "uChunkOrigin")
+        tUsunDir = GL.glGetUniformLocation(terrainProgram, "uSunDir")
+        tUsunStrength = GL.glGetUniformLocation(terrainProgram, "uSunStrength")
+        tUsunShade = GL.glGetUniformLocation(terrainProgram, "uSunShade")
+        tUshadowOn = GL.glGetUniformLocation(terrainProgram, "uShadowOn")
+        tUshadow = GL.glGetUniformLocation(terrainProgram, "uShadow")
 
         sUvp = GL.glGetUniformLocation(solidProgram, "uMvp")
         sUcolor = GL.glGetUniformLocation(solidProgram, "uColor")
@@ -769,6 +942,9 @@ class GLRenderer(
         GL.glUniformMatrix4fv(tUvp, 1, false, tmpMat.m, 0)
         GL.glUniform1f(tUalpha, alpha)
         GL.glUniform3f(tUlightMul, light, light, light)
+        // Sky quads carry no normals and are light sources, so never shade them
+        GL.glUniform1f(tUsunShade, 0f)
+        GL.glDisableVertexAttribArray(tAnrm)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
         GL.glEnableVertexAttribArray(tApos)
         GL.glEnableVertexAttribArray(tAuv)
@@ -1093,7 +1269,7 @@ class GLRenderer(
                 var opaqueIbo = 0
                 var opaqueCount = 0
                 if (sub.opaqueIndices.isNotEmpty()) {
-                    val interleaved = interleave(sub.opaquePositions, sub.opaqueUvs, sub.opaqueColors)
+                    val interleaved = interleave(sub.opaquePositions, sub.opaqueUvs, sub.opaqueColors, sub.opaqueNormals)
                     val ids = IntArray(2)
                     GL.glGenBuffers(2, ids, 0)
                     opaqueVbo = ids[0]
@@ -1108,7 +1284,7 @@ class GLRenderer(
                 var waterIbo = 0
                 var waterCount = 0
                 if (sub.waterIndices.isNotEmpty()) {
-                    val interleaved = interleave(sub.waterPositions, sub.waterUvs, sub.waterColors)
+                    val interleaved = interleave(sub.waterPositions, sub.waterUvs, sub.waterColors, sub.waterNormals)
                     val ids = IntArray(2)
                     GL.glGenBuffers(2, ids, 0)
                     waterVbo = ids[0]
@@ -1130,18 +1306,21 @@ class GLRenderer(
         }
     }
 
-    private fun interleave(pos: FloatArray, uv: FloatArray, col: FloatArray): FloatArray {
+    private fun interleave(pos: FloatArray, uv: FloatArray, col: FloatArray, nrm: FloatArray): FloatArray {
         val vertCount = pos.size / 3
-        val out = FloatArray(vertCount * 8)
+        val out = FloatArray(vertCount * 11)
         for (v in 0 until vertCount) {
-            out[v * 8] = pos[v * 3]
-            out[v * 8 + 1] = pos[v * 3 + 1]
-            out[v * 8 + 2] = pos[v * 3 + 2]
-            out[v * 8 + 3] = uv[v * 2]
-            out[v * 8 + 4] = uv[v * 2 + 1]
-            out[v * 8 + 5] = col[v * 3]
-            out[v * 8 + 6] = col[v * 3 + 1]
-            out[v * 8 + 7] = col[v * 3 + 2]
+            out[v * 11] = pos[v * 3]
+            out[v * 11 + 1] = pos[v * 3 + 1]
+            out[v * 11 + 2] = pos[v * 3 + 2]
+            out[v * 11 + 3] = uv[v * 2]
+            out[v * 11 + 4] = uv[v * 2 + 1]
+            out[v * 11 + 5] = col[v * 3]
+            out[v * 11 + 6] = col[v * 3 + 1]
+            out[v * 11 + 7] = col[v * 3 + 2]
+            out[v * 11 + 8] = nrm[v * 3]
+            out[v * 11 + 9] = nrm[v * 3 + 1]
+            out[v * 11 + 10] = nrm[v * 3 + 2]
         }
         return out
     }
@@ -1169,6 +1348,8 @@ class GLRenderer(
         game.tick(now)
         flushUploadQueue()
 
+        renderShadowPass()
+
         // When post-processing is available, the whole scene renders into an offscreen target so
         // bloom and the graded composite can be applied once at the end of the frame.
         ensurePostTargets(surfaceW, surfaceH)
@@ -1194,13 +1375,27 @@ class GLRenderer(
         )
         Mat4.multiply(vpMat, projMat, viewMat)
 
+        // Terrain sunlight: uniforms shared by every terrain draw this frame. Sky, clouds and cracks
+        // keep uSunShade at 0 so they are not lit as if they were blocks.
+        GL.glUseProgram(terrainProgram)
+        GL.glUniformMatrix4fv(tUlightVp, 1, false, lightVp.m, 0)
+        GL.glUniform3f(tUsunDir, game.sunDirX.toFloat(), game.sunDirY.toFloat(), game.sunDirZ.toFloat())
+        GL.glUniform1f(tUsunStrength, game.sunStrength)
+        GL.glUniform1f(tUshadowOn, if (shadowActive) 1f else 0f)
+        GL.glActiveTexture(GL.GL_TEXTURE1)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, shadowTex)
+        GL.glUniform1i(tUshadow, 1)
+        GL.glActiveTexture(GL.GL_TEXTURE0)
+        GL.glUniform1f(tUsunShade, 0f)
+        GL.glUniform3f(tUchunkOrigin, 0f, 0f, 0f)
+
         // Gradient atmosphere first: it replaces the flat clear colour as the sky
         drawSkyGradient()
 
         // ---- Sky pass (sun, moon, stars, clouds) — drawn first, depth-write off
         val sunAngle = (game.timeOfDay - 0.25) * Math.PI * 2
         val sunY = kotlin.math.sin(sunAngle)
-        val sunX = kotlin.math.cos(sunAngle)
+        val sunDir = doubleArrayOf(game.sunDirX, game.sunDirY, game.sunDirZ)
         val daylight = MathUtils.clamp(sunY * 1.6 + 0.35, 0.0, 1.0)
         val nightFactor = MathUtils.clamp(-sunY * 2.4, 0.0, 1.0)
         GL.glUseProgram(terrainProgram)
@@ -1247,23 +1442,30 @@ class GLRenderer(
                 if (pack.sunGlow > 0.02f) {
                     billboardMatrix(
                         modelMat,
-                        game.camX + sunX * dist,
-                        game.camY + sunY * dist,
-                        game.camZ + 0.15 * dist,
+                        game.camX + sunDir[0] * dist,
+                        game.camY + sunDir[1] * dist,
+                        game.camZ + sunDir[2] * dist,
                         26.0 * (1.0 + 1.8 * pack.sunGlow.toDouble()),
                     )
                     drawSkyQuad(sunQuadVbo, modelMat, sunAlpha * 0.28f * pack.sunGlow, 1.05f)
                 }
-                billboardMatrix(modelMat, game.camX + sunX * dist, game.camY + sunY * dist, game.camZ + 0.15 * dist, 26.0)
+                billboardMatrix(
+                    modelMat,
+                    game.camX + sunDir[0] * dist,
+                    game.camY + sunDir[1] * dist,
+                    game.camZ + sunDir[2] * dist,
+                    26.0,
+                )
+                // The sun is a light source, not a lit surface: draw it unshaded
                 drawSkyQuad(sunQuadVbo, modelMat, sunAlpha, 1f)
-                sunWorldX = game.camX + sunX * dist
-                sunWorldY = game.camY + sunY * dist
-                sunWorldZ = game.camZ + 0.15 * dist
+                sunWorldX = game.camX + sunDir[0] * dist
+                sunWorldY = game.camY + sunDir[1] * dist
+                sunWorldZ = game.camZ + sunDir[2] * dist
                 sunAlphaNow = sunAlpha
             }
             val moonAlpha = MathUtils.clamp(-sunY * 3.0 + 0.4, 0.0, 1.0).toFloat()
             if (moonAlpha > 0.01) {
-                billboardMatrix(modelMat, game.camX - sunX * dist, game.camY - sunY * dist, game.camZ - 0.15 * dist, 20.0)
+                billboardMatrix(modelMat, game.camX - sunDir[0] * dist, game.camY - sunDir[1] * dist, game.camZ - sunDir[2] * dist, 20.0)
                 drawSkyQuad(moonQuadVbo, modelMat, moonAlpha, 0.9f)
             }
         }
@@ -1373,6 +1575,7 @@ class GLRenderer(
         GL.glUniform3f(tUlightMul, game.lightMul, game.lightMul, game.lightMul)
         GL.glUniform1f(tUalpha, 1f)
         GL.glUniform2f(tUuvOffset, 0f, 0f)
+        GL.glUniform1f(tUsunShade, 1f)
         GL.glDepthMask(true)
         GL.glDisable(GL.GL_BLEND)
 
@@ -1391,6 +1594,7 @@ class GLRenderer(
             Mat4.composeTs(tmpMat, col.cx * CHUNK_SIZE.toDouble(), 0.0, col.cz * CHUNK_SIZE.toDouble(), 1.0)
             Mat4.multiply(modelMat, vpMat, tmpMat)
             GL.glUniformMatrix4fv(tUvp, 1, false, modelMat.m, 0)
+            GL.glUniform3f(tUchunkOrigin, (col.cx * CHUNK_SIZE).toFloat(), 0f, (col.cz * CHUNK_SIZE).toFloat())
 
             for (sub in col.subs) {
                 if (sub.opaqueCount > 0) {
@@ -1482,6 +1686,8 @@ class GLRenderer(
             GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
             GL.glUniform3f(tUlightMul, 1f, 1f, 1f)
             GL.glUniform1f(tUalpha, 0.85f)
+            GL.glUniform1f(tUsunShade, 0f)
+            GL.glUniform3f(tUchunkOrigin, 0f, 0f, 0f)
             GL.glUniform2f(tUuvOffset, (stage - 1) / 16f, 0f)
             GL.glEnable(GL.GL_BLEND)
             GL.glDepthMask(false)
@@ -1514,6 +1720,7 @@ class GLRenderer(
         GL.glUniform3f(tUcamPos, game.camX.toFloat(), game.camY.toFloat(), game.camZ.toFloat())
         GL.glUniform3f(tUlightMul, game.lightMul, game.lightMul, game.lightMul)
         GL.glUniform1f(tUalpha, game.waterAlpha())
+        GL.glUniform1f(tUsunShade, 1f)
         if (game.shaderPack().animatedWater) {
             // Flowing surface: slide the water tile UVs along a slow sine wave
             val wave = Math.sin(game.cloudTime * 0.7) * 0.02
@@ -1535,6 +1742,7 @@ class GLRenderer(
             Mat4.composeTs(tmpMat, col.cx * CHUNK_SIZE.toDouble(), 0.0, col.cz * CHUNK_SIZE.toDouble(), 1.0)
             Mat4.multiply(modelMat, vpMat, tmpMat)
             GL.glUniformMatrix4fv(tUvp, 1, false, modelMat.m, 0)
+            GL.glUniform3f(tUchunkOrigin, (col.cx * CHUNK_SIZE).toFloat(), 0f, (col.cz * CHUNK_SIZE).toFloat())
             for (sub in col.subs) {
                 if (sub.waterCount > 0) {
                     drawTerrainBuffers(sub.waterVbo, sub.waterIbo, sub.waterCount)
@@ -1585,13 +1793,16 @@ class GLRenderer(
         GL.glEnableVertexAttribArray(tApos)
         GL.glEnableVertexAttribArray(tAuv)
         GL.glEnableVertexAttribArray(tAcol)
-        GL.glVertexAttribPointer(tApos, 3, GL.GL_FLOAT, false, 32, 0)
-        GL.glVertexAttribPointer(tAuv, 2, GL.GL_FLOAT, false, 32, 12)
-        GL.glVertexAttribPointer(tAcol, 3, GL.GL_FLOAT, false, 32, 20)
+        GL.glEnableVertexAttribArray(tAnrm)
+        GL.glVertexAttribPointer(tApos, 3, GL.GL_FLOAT, false, TERRAIN_STRIDE, 0)
+        GL.glVertexAttribPointer(tAuv, 2, GL.GL_FLOAT, false, TERRAIN_STRIDE, 12)
+        GL.glVertexAttribPointer(tAcol, 3, GL.GL_FLOAT, false, TERRAIN_STRIDE, 20)
+        GL.glVertexAttribPointer(tAnrm, 3, GL.GL_FLOAT, false, TERRAIN_STRIDE, 32)
         GL.glDrawElements(GL.GL_TRIANGLES, indexCount, GL.GL_UNSIGNED_INT, 0)
         GL.glDisableVertexAttribArray(tApos)
         GL.glDisableVertexAttribArray(tAuv)
         GL.glDisableVertexAttribArray(tAcol)
+        GL.glDisableVertexAttribArray(tAnrm)
     }
 
     private fun drawFigure(fig: BoxFigure, entityMat: Mat4) {

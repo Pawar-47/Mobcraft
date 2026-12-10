@@ -246,6 +246,9 @@ class VoxelGame(
     var fogR = 0.53f; var fogG = 0.78f; var fogB = 0.96f
     var fogNear = 36.0f; var fogFar = 92.0f
     var lightMul = 1.0f
+    /** Unit vector towards the sun, and how strongly sunlight shades terrain (0 at night). */
+    var sunDirX = 0.0; var sunDirY = 0.0; var sunDirZ = 0.0
+    var sunStrength = 0f
     var isUnderwaterNow = false
         private set
     var highlightX = 0.0; var highlightY = 0.0; var highlightZ = 0.0
@@ -1411,6 +1414,10 @@ class VoxelGame(
         timeOfDay = (timeOfDay + dt * 0.0028) % 1.0 // ~6 minute full day/night cycle
         val sunAngle = (timeOfDay - 0.25) * Math.PI * 2
         val sunY = sin(sunAngle)
+        val sunDir = DoubleArray(3)
+        SunCycle.direction(timeOfDay, sunDir)
+        sunDirX = sunDir[0]; sunDirY = sunDir[1]; sunDirZ = sunDir[2]
+        sunStrength = MathUtils.clamp(sunY * 3.0, 0.0, 1.0).toFloat()
 
         val daylight = MathUtils.clamp(sunY * 1.6 + 0.35, 0.0, 1.0)
         val duskFactor = Math.exp(-Math.pow(sunY * 4.2, 2.0))

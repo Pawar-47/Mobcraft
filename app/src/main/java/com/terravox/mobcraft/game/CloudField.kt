@@ -13,8 +13,11 @@ package com.terravox.mobcraft.game
  * [com.terravox.mobcraft.game.GLRenderer] turns the emitted cells into flat quads.
  */
 object CloudField {
-    /** Cloud altitude in blocks (vanilla clouds sit well above the terrain, below the sky). */
-    const val ALTITUDE = 96.0
+    /**
+     * Cloud altitude in blocks. Vanilla clouds float far above the terrain; here they sit well above
+     * the highest peak (about 100) so they read as clouds in the sky, not as a low ceiling.
+     */
+    const val ALTITUDE = 150.0
 
     /** One cloud "block" is this many world units across. */
     const val CELL = 12.0

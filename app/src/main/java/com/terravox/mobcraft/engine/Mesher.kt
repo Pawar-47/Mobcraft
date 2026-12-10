@@ -7,10 +7,12 @@ class SubChunkMesh {
     val opaquePositions: FloatArray
     val opaqueUvs: FloatArray
     val opaqueColors: FloatArray
+    val opaqueNormals: FloatArray
     val opaqueIndices: IntArray
     val waterPositions: FloatArray
     val waterUvs: FloatArray
     val waterColors: FloatArray
+    val waterNormals: FloatArray
     val waterIndices: IntArray
 
     constructor(
@@ -18,20 +20,24 @@ class SubChunkMesh {
         opaquePositions: FloatArray,
         opaqueUvs: FloatArray,
         opaqueColors: FloatArray,
+        opaqueNormals: FloatArray,
         opaqueIndices: IntArray,
         waterPositions: FloatArray,
         waterUvs: FloatArray,
         waterColors: FloatArray,
+        waterNormals: FloatArray,
         waterIndices: IntArray,
     ) {
         this.subY = subY
         this.opaquePositions = opaquePositions
         this.opaqueUvs = opaqueUvs
         this.opaqueColors = opaqueColors
+        this.opaqueNormals = opaqueNormals
         this.opaqueIndices = opaqueIndices
         this.waterPositions = waterPositions
         this.waterUvs = waterUvs
         this.waterColors = waterColors
+        this.waterNormals = waterNormals
         this.waterIndices = waterIndices
     }
 
@@ -287,10 +293,12 @@ private class SubChunkBuilder {
     val oPos = ArrayList<Float>(4096)
     val oUv = ArrayList<Float>(2048)
     val oCol = ArrayList<Float>(4096)
+    val oNrm = ArrayList<Float>(4096)
     val oIdx = ArrayList<Int>(4096)
     val wPos = ArrayList<Float>(512)
     val wUv = ArrayList<Float>(256)
     val wCol = ArrayList<Float>(512)
+    val wNrm = ArrayList<Float>(512)
     val wIdx = ArrayList<Int>(512)
 }
 
@@ -349,7 +357,7 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                                 b.wUv.add((if (cv == 0) v0 else v1).toFloat())
                                 b.wCol.add((0.24 * face.shade * cellLight).toFloat())
                                 b.wCol.add((0.56 * face.shade * cellLight).toFloat())
-                                b.wCol.add((0.85 * face.shade * cellLight).toFloat())
+                                b.wCol.add((0.85 * face.shade * cellLight).toFloat()); b.wNrm.add(face.dirX.toFloat()); b.wNrm.add(face.dirY.toFloat()); b.wNrm.add(face.dirZ.toFloat())
                             }
                             b.wIdx.add(baseVert); b.wIdx.add(baseVert + 1); b.wIdx.add(baseVert + 2)
                             b.wIdx.add(baseVert); b.wIdx.add(baseVert + 2); b.wIdx.add(baseVert + 3)
@@ -381,7 +389,7 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                                 b.oUv.add(u1.toFloat()); b.oUv.add(v1.toFloat())
                                 b.oUv.add(u0.toFloat()); b.oUv.add(v1.toFloat())
                                 for (k in 0 until 4) {
-                                    b.oCol.add(cropLight); b.oCol.add((0.98f * cropLight)); b.oCol.add((0.9f * cropLight))
+                                    b.oCol.add(cropLight); b.oCol.add((0.98f * cropLight)); b.oCol.add((0.9f * cropLight)); b.oNrm.add(0f); b.oNrm.add(1f); b.oNrm.add(0f)
                                 }
                                 b.oIdx.add(bv); b.oIdx.add(bv + 1); b.oIdx.add(bv + 2)
                                 b.oIdx.add(bv); b.oIdx.add(bv + 2); b.oIdx.add(bv + 3)
@@ -418,7 +426,7 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                             val light = face.shade * ao[c] * cellLight
                             b.oCol.add((tr * light).toFloat())
                             b.oCol.add((tg * light).toFloat())
-                            b.oCol.add((tb * light).toFloat())
+                            b.oCol.add((tb * light).toFloat()); b.oNrm.add(face.dirX.toFloat()); b.oNrm.add(face.dirY.toFloat()); b.oNrm.add(face.dirZ.toFloat())
                         }
 
                         // Flip quad diagonal to eliminate AO interpolation anisotropy
@@ -456,7 +464,7 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                                 b.oUv.add((if (cv == 0) sv0 else sv1).toFloat())
                                 b.oCol.add((gr * stripLight).toFloat())
                                 b.oCol.add((gg * stripLight).toFloat())
-                                b.oCol.add((gb * stripLight).toFloat())
+                                b.oCol.add((gb * stripLight).toFloat()); b.oNrm.add(face.dirX.toFloat()); b.oNrm.add(face.dirY.toFloat()); b.oNrm.add(face.dirZ.toFloat())
                             }
                             b.oIdx.add(stripBase); b.oIdx.add(stripBase + 1); b.oIdx.add(stripBase + 2)
                             b.oIdx.add(stripBase); b.oIdx.add(stripBase + 2); b.oIdx.add(stripBase + 3)
@@ -474,10 +482,12 @@ fun buildColumnSubChunkMeshes(cols: ColumnNeighbors): List<SubChunkMesh> {
                 b.oPos.toFloatArray(),
                 b.oUv.toFloatArray(),
                 b.oCol.toFloatArray(),
+                b.oNrm.toFloatArray(),
                 b.oIdx.toIntArray(),
                 b.wPos.toFloatArray(),
                 b.wUv.toFloatArray(),
                 b.wCol.toFloatArray(),
+                b.wNrm.toFloatArray(),
                 b.wIdx.toIntArray(),
             ),
         )

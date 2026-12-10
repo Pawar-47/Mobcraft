@@ -16,7 +16,10 @@ const val WORLD_MAX_Y = 112 // exclusive
 const val WORLD_HEIGHT = WORLD_MAX_Y - WORLD_MIN_Y // 128
 const val SUBCHUNKS_Y = WORLD_HEIGHT / CHUNK_SIZE // 8
 const val SEA_LEVEL = 32
-const val GENERATOR_VERSION = 2
+const val GENERATOR_VERSION = 3
+
+/** Share of exposed mountain columns that show a mineral outcrop on their surface. */
+private const val OUTCROP_CHANCE = 0.06
 
 class ColumnSample(
     val biome: Int,
@@ -228,6 +231,7 @@ class WorldGenerator(seed: String) {
 
         // 1. Base terrain, biomes, water, strata, and 3D caves
         var mountainCount = 0
+        val surfaceAt = IntArray(CHUNK_SIZE * CHUNK_SIZE)
         for (lz in 0 until CHUNK_SIZE) {
             for (lx in 0 until CHUNK_SIZE) {
                 val wx = baseX + lx
@@ -235,6 +239,7 @@ class WorldGenerator(seed: String) {
                 val col = sampleColumn(wx, wz)
                 val idx2D = lz * CHUNK_SIZE + lx
                 biomes[idx2D] = col.biome.toByte()
+                surfaceAt[idx2D] = col.surfaceY
                 if (col.biome == BiomeId.PEAKS || col.biome == BiomeId.MESA) mountainCount++
 
                 val bDef = biomeDef(col.biome)
@@ -283,6 +288,24 @@ class WorldGenerator(seed: String) {
                         setAt(lx, wy, lz, BlockId.STONE)
                     }
                 }
+            }
+        }
+
+        // 1b. Exposed outcrops: some mountain surfaces show a mineral through the rock (or through
+        // the snow cap), so mountains read as ore-bearing from outside, not only inside the stone.
+        for (lz in 0 until CHUNK_SIZE) {
+            for (lx in 0 until CHUNK_SIZE) {
+                val idx2D = lz * CHUNK_SIZE + lx
+                if (biomes[idx2D].toInt() != BiomeId.PEAKS) continue
+                val sy = surfaceAt[idx2D]
+                if (sy < 40 || sy >= 92) continue
+                val top = getAt(lx, sy, lz)
+                if (top != BlockId.STONE && top != BlockId.SNOWPACK) continue
+                val h = mixHash(numericSeed, 1101, baseX + lx, baseZ + lz)
+                if ((h.toLong() and 0xFFFFFFFFL).toDouble() / 4294967296.0 > OUTCROP_CHANCE) continue
+                val options = MINERAL_REGISTRY.filter { sy >= it.minY && sy <= it.maxY && it.hostBlock == BlockId.STONE }
+                if (options.isEmpty()) continue
+                setAt(lx, sy, lz, options[((h ushr 8) and 0x7FFFFFFF) % options.size].blockId)
             }
         }
 

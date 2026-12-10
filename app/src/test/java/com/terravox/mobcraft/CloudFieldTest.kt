@@ -64,8 +64,8 @@ class CloudFieldTest {
 
     @Test
     fun cloudsSitAboveTheTerrainCeiling() {
-        // World height is 112; clouds must clear it so they never intersect terrain.
-        assertTrue("cloud altitude must be above the world top", CloudField.ALTITUDE >= 96.0)
+        // World height is 112 and peaks reach ~100: clouds must sit clearly above them, high in the sky.
+        assertTrue("cloud altitude must be high above the peaks", CloudField.ALTITUDE >= 120.0)
     }
 
     @Test
