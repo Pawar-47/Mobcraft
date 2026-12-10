@@ -428,8 +428,8 @@ class GLRenderer(
                     // sunlit side of a block is warm and bright while its underside stays darker.
                     float ndl = max(dot(n, uSunDir), 0.0);
                     float vis = shadowVisibility(vLight);
-                    vec3 direct = uSunColor * (0.20 + 0.80 * ndl) * vis * uSunStrength * uSunShade;
-                    vec3 ambient = mix(uGroundColor, uSkyColor, 0.5 + 0.5 * n.y) * uLightMul;
+                    vec3 direct = uSunColor * (0.20 + 0.80 * ndl) * vis * uSunStrength * uSunShade * 0.90;
+                    vec3 ambient = mix(uGroundColor, uSkyColor, 0.5 + 0.5 * n.y) * uLightMul * 0.55;
                     // Very subtle micro-variation so large flat surfaces keep some surface detail
                     float micro = 1.0 + (fract(sin(dot(floor(vLocal.xz * 6.0) + vLocal.y, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.12 * uSurfaceDetail;
                     vec3 c = base * (ambient + direct) * micro;

@@ -61,8 +61,8 @@ object CloudField {
      * between them, and a very coarse gate opens whole stretches of clear sky.
      */
     fun hasCloud(cellX: Int, cellZ: Int): Boolean {
-        // Coarse weather: a large share of the sky stays clear at this scale
-        if (valueNoise(cellX / 26.0, cellZ / 26.0, 0x51ED27) < 0.40) return false
+        // Coarse weather: parts of the sky stay clear at this scale, but never a whole quadrant
+        if (valueNoise(cellX / 18.0, cellZ / 18.0, 0x51ED27) < 0.30) return false
         // Bank shape: clustered, thinning out towards the edges
         val bank = valueNoise(cellX / 6.5, cellZ / 6.5, 0x1B56C4)
         val detail = valueNoise(cellX / 2.3, cellZ / 2.3, 0x7F4A7C)
