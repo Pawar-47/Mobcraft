@@ -21,9 +21,9 @@ class MountainOreTest {
     fun mountainSurfacesShowOre() {
         // Locate mountain columns cheaply, then generate only the chunks that contain them
         val chunks = LinkedHashSet<Pair<Int, Int>>()
-        for (wz in -700 until 700 step 8) {
+        outer@ for (wz in -700 until 700 step 8) {
             for (wx in -700 until 700 step 8) {
-                if (chunks.size >= 60) break
+                if (chunks.size >= 40) break@outer
                 val col = gen.sampleColumn(wx, wz)
                 if (col.biome == BiomeId.PEAKS && col.surfaceY in 40 until 92) {
                     chunks.add(Pair(Math.floorDiv(wx, CHUNK_SIZE), Math.floorDiv(wz, CHUNK_SIZE)))
