@@ -84,6 +84,8 @@ object BlockId {
     const val TINTED_GLASS_WHITE = 100
     /** Woven bedroll: tapping it at night sleeps through to sunrise. */
     const val BEDROLL = 116
+    /** Blasting charge: light the fuse and the blocks around it give way. */
+    const val TNT = 117
 }
 
 /**
@@ -205,6 +207,7 @@ object ItemId {
     const val CONCRETE_WHITE_ITEM = 164
     const val TINTED_GLASS_WHITE_ITEM = 180
     const val BEDROLL_ITEM = 196
+    const val TNT_ITEM = 197
 
     // Gold and diamond tool tiers, plus the missing iron/aetherite axe and blade
     const val GOLD_PICKAXE = 211
@@ -434,6 +437,12 @@ val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(128).also { arr -
         BlockId.BEDROLL, "Woven Bedroll", 0.4, "any", ToolTier.HAND, ItemId.BEDROLL_ITEM, 1,
         true, true, false, 136, 136, 136, placeable = ItemId.BEDROLL_ITEM,
     )
+
+    // ---- Blasting charge: light the fuse and the blocks around it give way
+    def(
+        BlockId.TNT, "Blasting Charge", 0.1, "any", ToolTier.HAND, ItemId.TNT_ITEM, 1,
+        true, true, false, 137, 137, 137, placeable = ItemId.TNT_ITEM,
+    )
 }
 
 fun blockDef(id: Int): BlockDef? = if (id in BLOCK_REGISTRY.indices) BLOCK_REGISTRY[id] else null
@@ -520,6 +529,7 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls<ItemDef?>(256).also { arr ->
     }
 
     def(ItemId.BEDROLL_ITEM, "Woven Bedroll", "block", 16, 0xd8c4a8, 136, BlockId.BEDROLL)
+    def(ItemId.TNT_ITEM, "Blasting Charge", "block", 16, 0xc8402f, 137, BlockId.TNT)
 
     res(ItemId.COAL, "Coal", 64, 0x24262b)
     res(ItemId.COPPER_CHUNK, "Raw Copper", 64, 0xd47448)
@@ -746,6 +756,19 @@ val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
 
     // Bedroll: three wool over three planks, the overnight shelter of a survival night
     add(CraftingRecipe("bedroll", ItemId.BEDROLL_ITEM, 1, listOf(Ingredient(ItemId.WOOL_WHITE_ITEM, 3), Ingredient(ItemId.PLANKS, 3)), requiresBench = true))
+
+    // Blasting charge: sand, gravel and emberdust pressed into a charge
+    add(
+        CraftingRecipe(
+            "blasting_charge", ItemId.TNT_ITEM, 1,
+            listOf(
+                Ingredient(ItemId.SAND_BLOCK, 4),
+                Ingredient(ItemId.GRAVEL_BLOCK, 1),
+                Ingredient(ItemId.REDSTONE_DUST, 1),
+            ),
+            requiresBench = true,
+        ),
+    )
 
     for (i in DYE_NAMES.indices) {
         if (i > 0) {

@@ -4,6 +4,7 @@ import com.terravox.mobcraft.engine.BiomeId
 import com.terravox.mobcraft.engine.BIOME_REGISTRY
 import com.terravox.mobcraft.engine.BiomeDef
 import com.terravox.mobcraft.engine.BlockId
+import com.terravox.mobcraft.engine.Blast
 import com.terravox.mobcraft.engine.waterTintFor
 import com.terravox.mobcraft.engine.CHUNK_SIZE
 import com.terravox.mobcraft.engine.SETTLEMENT_GRID_CHUNKS
@@ -239,6 +240,9 @@ class VoxelGame(
     // Item drop entities (Minecraft parity)
     val itemDrops = ArrayList<ItemDrop>()
 
+    // Lit blasting charges (declared before init {}, which resetWorld runs from)
+    private val fuses = ArrayList<Fuse>()
+
     // Render state read by GLRenderer each frame
     var camX = 8.0; var camY = 60.0; var camZ = 8.0
     var camTargetX = 8.0; var camTargetY = 40.0; var camTargetZ = 8.0
@@ -300,6 +304,7 @@ class VoxelGame(
         settlers.clear()
         hostiles.clear()
         wildlife.clear()
+        fuses.clear()
 
         reinitWorker(seed, deltaEdits)
 
@@ -658,6 +663,74 @@ class VoxelGame(
         return true
     }
 
+    /** A lit blasting charge, counting down to the blast. */
+    private class Fuse(val x: Int, val y: Int, val z: Int, var timer: Double)
+
+    /** Lights the charge at [x],[y],[z]; a lit charge does not light twice. */
+    fun lightFuse(x: Int, y: Int, z: Int) {
+        if (getBlockAt(x, y, z) != BlockId.TNT) return
+        for (f in fuses) if (f.x == x && f.y == y && f.z == z) return
+        fuses.add(Fuse(x, y, z, Blast.FUSE_SECONDS))
+        sfx.playMineHit(0.4)
+    }
+
+    fun burningFuses(): Int = fuses.size
+
+    private fun updateFuses(dt: Double) {
+        var i = 0
+        while (i < fuses.size) {
+            val f = fuses[i]
+            f.timer -= dt
+            if (f.timer <= 0.0) {
+                fuses.removeAt(i)
+                detonate(f.x, f.y, f.z)
+                continue
+            }
+            i++
+        }
+    }
+
+    /**
+     * Blows the charge apart: every block whose hardness the blast can overcome at its distance
+     * becomes air (bedrock never does), the player takes falloff damage, and the whole site throws
+     * debris and dust.
+     */
+    private fun detonate(cx: Int, cy: Int, cz: Int) {
+        if (getBlockAt(cx, cy, cz) != BlockId.TNT) return
+        val offsets = ArrayList<IntArray>()
+        Blast.offsets(offsets)
+        for (o in offsets) {
+            val bx = cx + o[0]
+            val by = cy + o[1]
+            val bz = cz + o[2]
+            if (by <= WORLD_MIN_Y || by >= WORLD_MAX_Y) continue
+            val id = getBlockAt(bx, by, bz)
+            if (id == BlockId.AIR || id == BlockId.WATER) continue
+            val def = blockDef(id) ?: continue
+            if (!Blast.breaksAt(def.hardness, o[0].toDouble(), o[1].toDouble(), o[2].toDouble())) continue
+            setBlockAndSync(bx, by, bz, BlockId.AIR)
+            if (Math.random() < 0.20) {
+                spawnBreakParticles(bx.toDouble(), by.toDouble(), bz.toDouble(), 0x8b9198)
+            }
+        }
+        for (n in 0 until 8) {
+            spawnBreakParticles(
+                cx - 0.5 + Math.random() * 2.0,
+                cy + Math.random() * 1.5,
+                cz - 0.5 + Math.random() * 2.0,
+                0xffb347,
+            )
+        }
+        sfx.playBreak(true)
+        if (mode == GameMode.SURVIVAL && !isDead) {
+            val dmg = Blast.damageAt(playerX - (cx + 0.5), playerY + 0.9 - (cy + 0.5), playerZ - (cz + 0.5))
+            if (dmg > 0) {
+                health = Math.max(0, health - dmg)
+                if (health <= 0) isDead = true
+            }
+        }
+    }
+
     fun triggerInteract() {
         tryPlaceOrUse()
     }
@@ -903,6 +976,12 @@ class VoxelGame(
         // 2b. A bedroll at night sleeps through to sunrise
         if (target != null && target.blockId == BlockId.BEDROLL) {
             if (trySleep()) sfx.playCraft()
+            return
+        }
+
+        // 2c. Tapping a charge lights its fuse
+        if (target != null && target.blockId == BlockId.TNT) {
+            lightFuse(target.bx, target.by, target.bz)
             return
         }
 
@@ -1644,6 +1723,7 @@ class VoxelGame(
         updateWeather()
         isNightFlag = updateSkyAndSun(dt)
         updateParticles(dt)
+        updateFuses(dt)
         updateItemDrops(dt)
 
         if (playActive) {

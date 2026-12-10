@@ -513,6 +513,15 @@ object Atlas {
                 }
             }
 
+            // 137: blasting charge — red casing, pale band, dark seams
+            drawTile(137) { x, y, r ->
+                when {
+                    y in 6..9 -> shade(0xf2efe6, 0.94 + r * 0.08)
+                    x % 8 == 0 || y % 8 == 0 -> flat(0x8f2c20)
+                    else -> shade(0xc8402f, 0.9 + r * 0.16)
+                }
+            }
+
         painted = true
     }
 
