@@ -912,6 +912,9 @@ class GLRenderer(
 
     /** Each cloud cell is a box: bottom + top + up to 4 side quads, 6 verts each, 8 floats. */
     private val cloudVerts = FloatArray(maxCloudQuads * 36 * 8)
+    /** Floats currently uploaded in the cloud buffer, and when it was last rebuilt. */
+    private var cloudVertexCount = 0
+    private var cloudBuiltAt = -1.0
 
     /** Dynamic precipitation buffer: each drop is one line segment (2 verts, 3 floats each). */
     private var rainVbo = 0
@@ -1601,60 +1604,19 @@ class GLRenderer(
             }
         }
 
-        // Vanilla-style clouds: clustered square cells with real thickness (bottom, top and
-        // sides), slowly drifting. The previous billboard-puff implementation is gone.
-        val cloudList = ArrayList<DoubleArray>(maxCloudQuads)
-        CloudField.collect(game.camX, game.camZ, game.cloudTime, cloudList)
-        if (cloudList.isNotEmpty()) {
-            val uv = tileUv(56)
-            val u0 = uv[0].toFloat(); val v0 = uv[1].toFloat(); val u1 = uv[2].toFloat(); val v1 = uv[3].toFloat()
-            var vi = 0
-
-            fun pushQuad(
-                shade: Float,
-                ax: Float, ay: Float, az: Float,
-                bx: Float, by: Float, bz: Float,
-                cx: Float, cy: Float, cz: Float,
-                dx: Float, dy: Float, dz: Float,
-            ) {
-                if (vi + 48 > cloudVerts.size) return
-                val xs = floatArrayOf(ax, bx, cx, ax, cx, dx)
-                val ys = floatArrayOf(ay, by, cy, ay, cy, dy)
-                val zs = floatArrayOf(az, bz, cz, az, cz, dz)
-                val us = floatArrayOf(u0, u1, u1, u0, u1, u0)
-                val vs = floatArrayOf(v0, v0, v1, v0, v1, v1)
-                for (k in 0 until 6) {
-                    cloudVerts[vi++] = xs[k]
-                    cloudVerts[vi++] = ys[k]
-                    cloudVerts[vi++] = zs[k]
-                    cloudVerts[vi++] = us[k]
-                    cloudVerts[vi++] = vs[k]
-                    cloudVerts[vi++] = shade; cloudVerts[vi++] = shade; cloudVerts[vi++] = shade
-                }
-            }
-
-            for (c in cloudList) {
-                val x0 = c[0].toFloat(); val z0 = c[1].toFloat()
-                val x1 = c[2].toFloat(); val z1 = c[3].toFloat()
-                val yBottom = c[4].toFloat(); val yTop = c[5].toFloat()
-                // Shaded box: the top catches the sky, the underside stays dark, the sides sit
-                // between them, so a cloud body reads as volume instead of a flat card
-                pushQuad(0.96f, x0, yTop, z0, x0, yTop, z1, x1, yTop, z1, x1, yTop, z0)
-                pushQuad(0.58f, x0, yBottom, z0, x1, yBottom, z0, x1, yBottom, z1, x0, yBottom, z1)
-                // Side skirts. Every cell draws its own four walls: neighbouring cells carry
-                // different heights, so skipping a wall whenever a neighbour exists would leave a
-                // hole where the taller body ends. Interior walls are hidden by the neighbouring
-                // box, so the cost is fill rate only.
-                pushQuad(0.76f, x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
-                pushQuad(0.76f, x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
-                pushQuad(0.68f, x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
-                pushQuad(0.68f, x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
-            }
+        // Cloud layer: soft shaded bodies with per-cell height, drifting slowly. Clouds crawl at
+        // 0.9 blocks/s, so the dynamic buffer is rebuilt at most every 100 ms instead of every
+        // frame: a tenth of the upload traffic for the same look.
+        if (cloudBuiltAt < 0.0 || game.cloudTime - cloudBuiltAt > 0.1) {
+            cloudBuiltAt = game.cloudTime
+            cloudVertexCount = buildCloudVertices()
+        }
+        if (cloudVertexCount > 0) {
             GL.glUseProgram(terrainProgram)
             setTerrainGrading()
             applyLightingUniforms()
             // Clouds are lit by the sky alone: no sun shadow, a bright neutral ambient, and the
-            // per-face vertex shading baked above carries the volume.
+            // per-face vertex shading baked by buildCloudVertices carries the volume.
             GL.glUniform1f(tUsunShade, 0f)
             GL.glUniform3f(tUskyColor, 1f, 1f, 1f)
             GL.glUniform3f(tUgroundColor, 0.72f, 0.78f, 0.88f)
@@ -1678,7 +1640,6 @@ class GLRenderer(
             // Cloud boxes are seen from both sides
             GL.glDisable(GL.GL_CULL_FACE)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
-            GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, vi * 4, floatBuffer(cloudVerts, vi))
             GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, cloudQuadIbo)
             GL.glEnableVertexAttribArray(tApos)
             GL.glEnableVertexAttribArray(tAuv)
@@ -1686,7 +1647,7 @@ class GLRenderer(
             GL.glVertexAttribPointer(tApos, 3, GL.GL_FLOAT, false, 32, 0)
             GL.glVertexAttribPointer(tAuv, 2, GL.GL_FLOAT, false, 32, 12)
             GL.glVertexAttribPointer(tAcol, 3, GL.GL_FLOAT, false, 32, 20)
-            GL.glDrawElements(GL.GL_TRIANGLES, vi / 8, GL.GL_UNSIGNED_INT, 0)
+            GL.glDrawElements(GL.GL_TRIANGLES, cloudVertexCount / 8, GL.GL_UNSIGNED_INT, 0)
             GL.glDisableVertexAttribArray(tApos)
             GL.glDisableVertexAttribArray(tAuv)
             GL.glDisableVertexAttribArray(tAcol)
@@ -1958,6 +1919,61 @@ class GLRenderer(
         if (postActive) {
             runPostProcess(sunWorldX, sunWorldY, sunAlphaNow)
         }
+    }
+
+    /**
+     * Builds the cloud geometry for the current camera cell and uploads it, returning the number of
+     * floats written. Each cell is its own shaded box (bright top, dark underside, mid sides) with
+     * its own height and thickness, so the layer reads as volume instead of a flat card.
+     */
+    private fun buildCloudVertices(): Int {
+        val list = ArrayList<DoubleArray>(maxCloudQuads)
+        CloudField.collect(game.camX, game.camZ, game.cloudTime, list)
+        if (list.isEmpty()) return 0
+        val uv = tileUv(56)
+        val u0 = uv[0].toFloat(); val v0 = uv[1].toFloat(); val u1 = uv[2].toFloat(); val v1 = uv[3].toFloat()
+        var vi = 0
+
+        fun pushQuad(
+            shade: Float,
+            ax: Float, ay: Float, az: Float,
+            bx: Float, by: Float, bz: Float,
+            cx: Float, cy: Float, cz: Float,
+            dx: Float, dy: Float, dz: Float,
+        ) {
+            if (vi + 48 > cloudVerts.size) return
+            val xs = floatArrayOf(ax, bx, cx, ax, cx, dx)
+            val ys = floatArrayOf(ay, by, cy, ay, cy, dy)
+            val zs = floatArrayOf(az, bz, cz, az, cz, dz)
+            val us = floatArrayOf(u0, u1, u1, u0, u1, u0)
+            val vs = floatArrayOf(v0, v0, v1, v0, v1, v1)
+            for (k in 0 until 6) {
+                cloudVerts[vi++] = xs[k]
+                cloudVerts[vi++] = ys[k]
+                cloudVerts[vi++] = zs[k]
+                cloudVerts[vi++] = us[k]
+                cloudVerts[vi++] = vs[k]
+                cloudVerts[vi++] = shade; cloudVerts[vi++] = shade; cloudVerts[vi++] = shade
+            }
+        }
+
+        for (c in list) {
+            val x0 = c[0].toFloat(); val z0 = c[1].toFloat()
+            val x1 = c[2].toFloat(); val z1 = c[3].toFloat()
+            val yBottom = c[4].toFloat(); val yTop = c[5].toFloat()
+            // Top catches the sky, underside stays dark, sides sit between them
+            pushQuad(0.96f, x0, yTop, z0, x0, yTop, z1, x1, yTop, z1, x1, yTop, z0)
+            pushQuad(0.58f, x0, yBottom, z0, x1, yBottom, z0, x1, yBottom, z1, x0, yBottom, z1)
+            // Every cell draws its own four walls: neighbours carry different heights, so skipping
+            // a wall would leave a hole where a taller body ends.
+            pushQuad(0.76f, x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
+            pushQuad(0.76f, x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
+            pushQuad(0.68f, x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
+            pushQuad(0.68f, x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
+        }
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, cloudQuadVbo)
+        GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, vi * 4, floatBuffer(cloudVerts, vi))
+        return vi
     }
 
     private fun drawTerrainBuffers(vbo: Int, ibo: Int, indexCount: Int) {
