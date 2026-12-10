@@ -115,7 +115,7 @@ object ShaderPacks {
         waterAlpha = 0.38f, cloudBrightness = 1.04f, nightLightMul = 0.30f, sunGlow = 0.55f,
         filmic = 0.70f, vignette = 0.08f, dither = 0.006f, animatedWater = true,
         bloomStrength = 0.14f,
-        sharpen = 0.85f, splitWarm = 0.10f, splitCool = 0.16f,
+        sharpen = 0.45f, splitWarm = 0.10f, splitCool = 0.14f,
         waterFresnel = 1.00f, waterSpecular = 0.90f, surfaceDetail = 0.55f,
     )
 
