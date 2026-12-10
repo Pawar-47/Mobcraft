@@ -1633,7 +1633,6 @@ class GLRenderer(
                 }
             }
 
-            val drift = CloudField.driftOffset(game.cloudTime)
             for (c in cloudList) {
                 val x0 = c[0].toFloat(); val z0 = c[1].toFloat()
                 val x1 = c[2].toFloat(); val z1 = c[3].toFloat()
@@ -1642,21 +1641,14 @@ class GLRenderer(
                 // between them, so a cloud body reads as volume instead of a flat card
                 pushQuad(0.96f, x0, yTop, z0, x0, yTop, z1, x1, yTop, z1, x1, yTop, z0)
                 pushQuad(0.58f, x0, yBottom, z0, x1, yBottom, z0, x1, yBottom, z1, x0, yBottom, z1)
-                // Side skirts only where the neighbouring cell has no cloud (undo the drift)
-                val cxCell = Math.round((c[0] - drift) / CloudField.CELL).toInt()
-                val czCell = Math.round(c[1] / CloudField.CELL).toInt()
-                if (!CloudField.hasCloud(cxCell - 1, czCell)) {
-                    pushQuad(0.76f, x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
-                }
-                if (!CloudField.hasCloud(cxCell + 1, czCell)) {
-                    pushQuad(0.76f, x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
-                }
-                if (!CloudField.hasCloud(cxCell, czCell - 1)) {
-                    pushQuad(0.68f, x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
-                }
-                if (!CloudField.hasCloud(cxCell, czCell + 1)) {
-                    pushQuad(0.68f, x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
-                }
+                // Side skirts. Every cell draws its own four walls: neighbouring cells carry
+                // different heights, so skipping a wall whenever a neighbour exists would leave a
+                // hole where the taller body ends. Interior walls are hidden by the neighbouring
+                // box, so the cost is fill rate only.
+                pushQuad(0.76f, x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
+                pushQuad(0.76f, x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
+                pushQuad(0.68f, x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
+                pushQuad(0.68f, x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
             }
             GL.glUseProgram(terrainProgram)
             setTerrainGrading()
