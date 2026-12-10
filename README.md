@@ -7,18 +7,21 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 ## Minecraft-style gameplay & feel (original assets)
 - Voxel lighting: vertical sky light with depth falloff (dark caves) + radial lantern light,
   baked into mesher vertex colors; day/night cycle drives global brightness.
-- Sky: sun and moon billboards on a 20° arc (`SunCycle`), rotating star field, and a Vanilla-style
-  cloud layer: clustered square cells with real thickness at altitude 150 that dim at night, drifting
-  slowly (0.9 blocks/s) in one direction, drawn in a single dynamic buffer.
-- Sunlight: per-vertex face normals plus a sun shadow map, so terrain, trees and figures are lit from
-  the sun's side and cast real shadows; the light direction follows the day/night cycle.
+- Sky: sun and moon billboards on a 20° arc (`SunCycle`) over a **20-minute** day/night cycle
+  (`SkyCycle`-slow drift), rotating star field, and an organic cloud field: two-octave value noise
+  banks with real gaps, per-cell altitude and thickness so the layer has depth, and a slow eastward
+  drift (0.9 blocks/s) in one dynamic buffer.
+- Sunlight: directional sun light with a warm colour near the horizon fading to white at noon, a
+  hemisphere ambient term (sky above, bounced ground below) so canopy tops are lit and undersides stay
+  dark, a soft-penumbra sun shadow map (smooth compare, not a hard step) and per-face normals on every
+  terrain, tree and figure surface.
 - Weather: a deterministic cycle of long clear stretches and rain, with the occasional thunderstorm
   (lightning flash + thunder). Rain streaks over temperate biomes, snow over the cold ones, and
   nothing falls in the deserts; overcast skies grey out the horizon and soften the sun.
 - Shader packs (switchable at runtime, no restart): Vanilla, Enhanced, Lumen (warm BSL-inspired),
-  Aurora (cool/vivid) and Noir Ultra (filmic, vignette, dither, flowing water, strong bloom). Each
-  grades the whole image (exposure, contrast, saturation, warmth), tints the sky, adjusts water
-  clarity, cloud brightness and night darkness.
+  Aurora (cool/vivid), Noir Ultra (filmic, vignette, dither, flowing water, strong bloom) and **Nova**
+  (natural colour, unsharp-mask sharpening, split-toned shadows/highlights, and a real water surface:
+  fresnel sky reflection, moving ripples and a sun glint, never a saturation filter).
 - Progressive block-crack overlay while mining (4 stages), wireframe target highlight.
 - Item drop entities: blocks broken and mobs killed drop spinning/bobbing mini-cubes with
   magnet pickup ("pop" SFX); falling sand & gravel with support checks.
@@ -38,6 +41,8 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
   concrete and stained glass (pigments come from the ore shards and mix like the reference).
 - Minecraft third-person camera: exact first-person pitch/yaw, 4.0-block arm with wall clip
   (front camera looks back at the player); sprint FOV kick; walk bob.
+- Block climbing: a one-block lip is stepped over with the body, while the camera glides up over
+  ~0.2 s (`StepClimb`) and the legs take a stride impulse, so stairs flow instead of snapping.
 - Touch controls follow Pocket Edition: visible virtual joystick (bottom-left), drag anywhere
   else to look, TAP the world to act (talk to a settler, attack, place/use) and HOLD it to mine —
   plus a dedicated hold-to-MINE button; round JUMP bottom-right (hold = jump, and ▲ = fly up in

@@ -40,6 +40,18 @@ class ShaderPack(
     val animatedWater: Boolean,
     /** Strength of the bloom/glow composite (0 = off). */
     val bloomStrength: Float = 0f,
+    /** Unsharp-mask strength on the final image: real sharpening, not more contrast. */
+    val sharpen: Float = 0f,
+    /** Warm split-tone pushed into the highlights (0 = off). */
+    val splitWarm: Float = 0f,
+    /** Cool split-tone pushed into the shadows (0 = off). */
+    val splitCool: Float = 0f,
+    /** Fresnel sky reflection strength on water (0 = flat water, 1 = full mirror at grazing angles). */
+    val waterFresnel: Float = 0f,
+    /** Sun glint sharpness on the water surface. */
+    val waterSpecular: Float = 0f,
+    /** Extra surface detail (micro-variation) so large flat areas stop looking like plastic. */
+    val surfaceDetail: Float = 0f,
 )
 
 object ShaderPacks {
@@ -90,7 +102,24 @@ object ShaderPacks {
         bloomStrength = 0.30f,
     )
 
-    val ALL: List<ShaderPack> = listOf(VANILLA, ENHANCED, LUMEN, AURORA, NOIR)
+    /**
+     * Ryzen-style flagship look rebuilt from scratch: no saturation inflation. It sharpens the
+     * texture, keeps colours natural, splits tones (cool shadows, warm highlights) and turns the water
+     * into a real surface — fresnel sky reflection, sun glint and depth-based transparency — so the
+     * whole environment gains depth instead of a colour filter.
+     */
+    val NOVA = ShaderPack(
+        id = "nova", label = "Nova",
+        exposure = 1.04f, contrast = 1.05f, saturation = 1.06f, warmth = 0.06f,
+        skyTintR = 0.01f, skyTintG = 0.01f, skyTintB = 0.02f,
+        waterAlpha = 0.38f, cloudBrightness = 1.04f, nightLightMul = 0.30f, sunGlow = 0.55f,
+        filmic = 0.70f, vignette = 0.08f, dither = 0.006f, animatedWater = true,
+        bloomStrength = 0.14f,
+        sharpen = 0.85f, splitWarm = 0.10f, splitCool = 0.16f,
+        waterFresnel = 1.00f, waterSpecular = 0.90f, surfaceDetail = 0.55f,
+    )
+
+    val ALL: List<ShaderPack> = listOf(VANILLA, ENHANCED, LUMEN, AURORA, NOIR, NOVA)
 
     fun byIndex(index: Int): ShaderPack = if (index in ALL.indices) ALL[index] else VANILLA
 

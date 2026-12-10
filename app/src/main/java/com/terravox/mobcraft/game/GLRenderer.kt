@@ -59,6 +59,14 @@ class GLRenderer(
     private var tUsunShade = 0
     private var tUshadowOn = 0
     private var tUshadow = 0
+    private var tUsunColor = 0
+    private var tUskyColor = 0
+    private var tUgroundColor = 0
+    private var tUsurfaceDetail = 0
+    private var tUtime = 0
+    private var tUwaterMix = 0
+    private var tUwaterFresnel = 0
+    private var tUwaterSpecular = 0
 
     // Sun shadow map: opaque terrain drawn from the sun, sampled by the terrain shader
     private val SHADOW_SIZE = 1024
@@ -150,6 +158,9 @@ class GLRenderer(
     private var cDither = 0
     private var cResolution = 0
     private var cSunScreen = 0
+    private var cSharpen = 0
+    private var cSplitWarm = 0
+    private var cSplitCool = 0
     private var cApos = 0
 
     /** Creates the sun shadow target (RGBA8 colour + depth renderbuffer). Falls back to no shadows. */
@@ -312,6 +323,7 @@ class GLRenderer(
             uniform vec2 uUvOffset;
             uniform mat4 uLightVp;
             uniform vec3 uChunkOrigin;
+            uniform vec3 uCamPos;
             attribute vec3 aPos;
             attribute vec2 aUv;
             attribute vec3 aCol;
@@ -320,6 +332,8 @@ class GLRenderer(
             varying vec3 vCol;
             varying vec3 vNrm;
             varying vec3 vLight;
+            varying vec3 vView;
+            varying vec3 vLocal;
             varying float vFog;
             void main() {
                 // aPos is chunk-local, so fog distance must come from the projected vertex,
@@ -331,6 +345,9 @@ class GLRenderer(
                 vNrm = aNrm;
                 // Position in the sun's clip space, for the shadow map lookup
                 vLight = (uLightVp * vec4(aPos + uChunkOrigin, 1.0)).xyz * 0.5 + 0.5;
+                // World-space view ray and chunk-local position (water fresnel, surface detail)
+                vView = (aPos + uChunkOrigin) - uCamPos;
+                vLocal = aPos;
                 float d = max(0.0, clip.w); // view-space depth (clip.w = -viewZ here)
                 vFog = clamp((d - uFogRange.x) / max(0.001, uFogRange.y - uFogRange.x), 0.0, 1.0);
             }
@@ -345,8 +362,16 @@ class GLRenderer(
             uniform float uAlpha;
             uniform float uShadowOn;
             uniform vec3 uSunDir;
+            uniform vec3 uSunColor;
+            uniform vec3 uSkyColor;
+            uniform vec3 uGroundColor;
             uniform float uSunStrength;
             uniform float uSunShade;
+            uniform float uSurfaceDetail;
+            uniform float uTime;
+            uniform float uWaterMix;
+            uniform float uWaterFresnel;
+            uniform float uWaterSpecular;
             // Shader-pack colour grading (exposure, contrast, saturation, warm/cool balance)
             uniform float uExposure;
             uniform float uContrast;
@@ -360,8 +385,11 @@ class GLRenderer(
             varying vec3 vCol;
             varying vec3 vNrm;
             varying vec3 vLight;
+            varying vec3 vView;
+            varying vec3 vLocal;
             varying float vFog;
-            // Sun shadow map: 3x3 filter over the packed depth (1024 must match SHADOW_SIZE)
+            // 5-tap shadow lookup with a soft penumbra: the compare is a smooth ramp, not a
+            // hard on/off step, so shadow edges fade instead of stair-stepping.
             float shadowVisibility(vec3 l) {
                 if (uShadowOn < 0.5) return 1.0;
                 if (l.x < 0.0 || l.x > 1.0 || l.y < 0.0 || l.y > 1.0 || l.z > 1.0) return 1.0;
@@ -370,10 +398,11 @@ class GLRenderer(
                     for (int j = -1; j <= 1; j++) {
                         vec2 uv = l.xy + vec2(float(i), float(j)) / 1024.0;
                         float d = dot(texture2D(uShadow, uv), vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));
-                        vis += (l.z - 0.0025 > d) ? 0.0 : 1.0;
+                        float diff = l.z - 0.0026 - d;
+                        vis += smoothstep(0.0006, 0.0022, diff);
                     }
                 }
-                return vis / 9.0;
+                return 1.0 - vis / 9.0;
             }
             vec3 grade(vec3 c) {
                 c *= uExposure;
@@ -391,21 +420,46 @@ class GLRenderer(
             void main() {
                 vec4 tex = texture2D(uTex, vUv);
                 if (tex.a < 0.02) discard;
-                // Directional sunlight: N.L on the face normal, reduced where the sun's depth map
-                // shows something in the way. Passes without normals keep uSunShade at 0.
-                float len = max(length(vNrm), 0.0001);
-                float ndl = max(dot(vNrm, uSunDir) / len, 0.0);
-                float k = uSunStrength * uSunShade;
-                float dirFactor = mix(1.0, 0.7 + 0.5 * ndl * shadowVisibility(vLight), k);
-                vec3 c = grade(tex.rgb * vCol * uLightMul * dirFactor);
-                c = mix(c, filmic(c), uFilmic);
-                if (uVignette > 0.001) {
-                    vec2 q = gl_FragCoord.xy / uResolution - 0.5;
-                    c *= 1.0 - uVignette * dot(q, q) * 1.6;
+                vec3 n = normalize(vNrm + vec3(0.0001, 0.0001, 0.0001));
+                vec3 base = tex.rgb * vCol;
+
+                if (uWaterMix < 0.5) {
+                    // Directional sunlight with a soft penumbra, plus hemisphere ambient so the
+                    // sunlit side of a block is warm and bright while its underside stays darker.
+                    float ndl = max(dot(n, uSunDir), 0.0);
+                    float vis = shadowVisibility(vLight);
+                    vec3 direct = uSunColor * (0.20 + 0.80 * ndl) * vis * uSunStrength * uSunShade;
+                    vec3 ambient = mix(uGroundColor, uSkyColor, 0.5 + 0.5 * n.y) * uLightMul;
+                    // Very subtle micro-variation so large flat surfaces keep some surface detail
+                    float micro = 1.0 + (fract(sin(dot(floor(vLocal.xz * 6.0) + vLocal.y, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.12 * uSurfaceDetail;
+                    vec3 c = base * (ambient + direct) * micro;
+                    c = grade(c);
+                    c = mix(c, filmic(c), uFilmic);
+                    gl_FragColor = vec4(mix(c, uFogColor, vFog), tex.a * uAlpha);
+                    return;
                 }
-                float dith = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * uDither;
-                c += dith;
-                gl_FragColor = vec4(mix(c, uFogColor, vFog), tex.a * uAlpha);
+
+                // ---- Water surface: view-dependent Fresnel sky reflection, moving ripples and a
+                // sharp sun glint, shaded by the sun's shadow map so a shadowed lake goes dark.
+                vec3 view = normalize(vView);
+                vec3 ripple = vec3(
+                    sin(vLocal.x * 0.9 + uTime * 1.6) + sin(vLocal.z * 0.5 - uTime * 0.9),
+                    0.0,
+                    cos(vLocal.z * 0.8 + uTime * 1.3) + cos(vLocal.x * 0.4 + uTime * 0.7)
+                ) * 0.035 * (0.4 + uWaterFresnel);
+                vec3 wn = normalize(vec3(0.0, 1.0, 0.0) + ripple);
+                float ndl = max(dot(wn, uSunDir), 0.0);
+                float vis = shadowVisibility(vLight);
+                float fresnel = pow(1.0 - clamp(abs(dot(view, wn)), 0.0, 1.0), 3.0);
+                float spec = pow(max(dot(reflect(-uSunDir, wn), view), 0.0), 48.0) * uWaterSpecular;
+                vec3 skyReflection = mix(uSkyColor, uGroundColor, 0.15) * (0.85 + 0.3 * uLightMul);
+                vec3 water = base * (uSkyColor * 0.55 + uGroundColor * 0.35) * uLightMul;
+                water = mix(water, skyReflection, clamp(fresnel * 0.75 * uWaterFresnel, 0.0, 0.85));
+                water += uSunColor * spec * ndl * vis * uSunStrength * 1.6;
+                vec3 c = grade(water);
+                c = mix(c, filmic(c), uFilmic);
+                float alphaOut = mix(uAlpha, 1.0, clamp(fresnel * 0.55 * uWaterFresnel, 0.0, 0.55));
+                gl_FragColor = vec4(mix(c, uFogColor, vFog), alphaOut * tex.a);
             }
         """.trimIndent()
 
@@ -596,7 +650,7 @@ class GLRenderer(
             }
         """.trimIndent()
 
-        // Composite: god rays towards the sun, bloom, then the pack's full colour grade
+        // Composite: god rays towards the sun, bloom, tone split, sharpen, then the pack's grade
         val compositeFs = """
             precision mediump float;
             uniform sampler2D uScene;
@@ -609,11 +663,34 @@ class GLRenderer(
             uniform float uFilmic;
             uniform float uVignette;
             uniform float uDither;
+            uniform float uSharpen;
+            uniform float uSplitWarm;
+            uniform float uSplitCool;
             uniform vec2 uResolution;
             uniform vec3 uSunScreen;
             varying vec2 vUv;
             vec3 filmic(vec3 x) {
                 return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+            }
+            // Real sharpening: an unsharp mask over the scene, so texture detail and block edges
+            // gain definition without raising contrast or saturation.
+            vec3 sharpenImage(vec3 c) {
+                if (uSharpen < 0.01) return c;
+                vec2 px = 1.0 / uResolution;
+                vec3 blur = (
+                    texture2D(uScene, vUv + vec2(px.x, 0.0)).rgb +
+                    texture2D(uScene, vUv - vec2(px.x, 0.0)).rgb +
+                    texture2D(uScene, vUv + vec2(0.0, px.y)).rgb +
+                    texture2D(uScene, vUv - vec2(0.0, px.y)).rgb
+                ) * 0.25;
+                return c + (c - blur) * uSharpen;
+            }
+            // Split toning: cool shadows, warm highlights, the depth a colour filter can never give
+            vec3 splitTone(vec3 c) {
+                float l = dot(c, vec3(0.299, 0.587, 0.114));
+                vec3 shadowTint = mix(vec3(1.0), vec3(0.93, 0.98, 1.09), uSplitCool);
+                vec3 highTint = mix(vec3(1.0), vec3(1.06, 1.00, 0.92), uSplitWarm);
+                return c * mix(shadowTint, highTint, smoothstep(0.25, 0.80, l));
             }
             void main() {
                 vec3 c = texture2D(uScene, vUv).rgb;
@@ -630,6 +707,7 @@ class GLRenderer(
                     c += rays * smoothstep(0.55, 1.0, lr) * uSunScreen.z * 0.55;
                 }
                 c += texture2D(uBloom, vUv).rgb * uStrength;
+                c = splitTone(c);
                 c *= uExposure;
                 float l = dot(c, vec3(0.299, 0.587, 0.114));
                 c = mix(vec3(l), c, uSaturation);
@@ -640,6 +718,7 @@ class GLRenderer(
                 c = mix(c, filmic(c), uFilmic);
                 vec2 q = vUv - 0.5;
                 c *= 1.0 - uVignette * dot(q, q) * 1.6;
+                c = sharpenImage(c);
                 float dith = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * uDither;
                 c += dith;
                 gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -668,6 +747,9 @@ class GLRenderer(
         cDither = GL.glGetUniformLocation(compositeProgram, "uDither")
         cResolution = GL.glGetUniformLocation(compositeProgram, "uResolution")
         cSunScreen = GL.glGetUniformLocation(compositeProgram, "uSunScreen")
+        cSharpen = GL.glGetUniformLocation(compositeProgram, "uSharpen")
+        cSplitWarm = GL.glGetUniformLocation(compositeProgram, "uSplitWarm")
+        cSplitCool = GL.glGetUniformLocation(compositeProgram, "uSplitCool")
         cApos = GL.glGetAttribLocation(compositeProgram, "aPos")
 
         tUvp = GL.glGetUniformLocation(terrainProgram, "uMvp")
@@ -697,6 +779,14 @@ class GLRenderer(
         tUsunShade = GL.glGetUniformLocation(terrainProgram, "uSunShade")
         tUshadowOn = GL.glGetUniformLocation(terrainProgram, "uShadowOn")
         tUshadow = GL.glGetUniformLocation(terrainProgram, "uShadow")
+        tUsunColor = GL.glGetUniformLocation(terrainProgram, "uSunColor")
+        tUskyColor = GL.glGetUniformLocation(terrainProgram, "uSkyColor")
+        tUgroundColor = GL.glGetUniformLocation(terrainProgram, "uGroundColor")
+        tUsurfaceDetail = GL.glGetUniformLocation(terrainProgram, "uSurfaceDetail")
+        tUtime = GL.glGetUniformLocation(terrainProgram, "uTime")
+        tUwaterMix = GL.glGetUniformLocation(terrainProgram, "uWaterMix")
+        tUwaterFresnel = GL.glGetUniformLocation(terrainProgram, "uWaterFresnel")
+        tUwaterSpecular = GL.glGetUniformLocation(terrainProgram, "uWaterSpecular")
 
         sUvp = GL.glGetUniformLocation(solidProgram, "uMvp")
         sUcolor = GL.glGetUniformLocation(solidProgram, "uColor")
@@ -958,6 +1048,8 @@ class GLRenderer(
         GL.glUniform3f(tUlightMul, light, light, light)
         // Sky quads carry no normals and are light sources, so never shade them
         GL.glUniform1f(tUsunShade, 0f)
+        // Sun/moon/cloud billboards must stay smooth: no per-block surface detail on them
+        GL.glUniform1f(tUsurfaceDetail, 0f)
         GL.glDisableVertexAttribArray(tAnrm)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
         GL.glEnableVertexAttribArray(tApos)
@@ -1000,6 +1092,27 @@ class GLRenderer(
         ByteBuffer.allocateDirect(arr.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
             put(arr); position(0)
         }
+
+    /**
+     * Sun colour, hemisphere ambient, water response and surface detail — shared by every terrain
+     * draw of the frame, so sunlight, shade and the water surface all follow the same sun.
+     */
+    private fun applyLightingUniforms() {
+        val pack = game.shaderPack()
+        GL.glUniform3f(tUsunColor, game.sunLightR, game.sunLightG, game.sunLightB)
+        GL.glUniform3f(tUskyColor, game.skyR, game.skyG, game.skyB)
+        GL.glUniform3f(
+            tUgroundColor,
+            game.skyR * 0.42f,
+            game.skyG * 0.40f,
+            game.skyB * 0.36f,
+        )
+        GL.glUniform1f(tUsurfaceDetail, pack.surfaceDetail)
+        GL.glUniform1f(tUtime, game.cloudTime.toFloat())
+        GL.glUniform1f(tUwaterMix, 0f)
+        GL.glUniform1f(tUwaterFresnel, pack.waterFresnel)
+        GL.glUniform1f(tUwaterSpecular, pack.waterSpecular)
+    }
 
     /** Applies the active shader pack's colour grading to the terrain program. */
     private fun setTerrainGrading() {
@@ -1174,6 +1287,9 @@ class GLRenderer(
         GL.glUniform1f(cFilmic, pack.filmic)
         GL.glUniform1f(cVignette, pack.vignette)
         GL.glUniform1f(cDither, pack.dither)
+        GL.glUniform1f(cSharpen, pack.sharpen)
+        GL.glUniform1f(cSplitWarm, pack.splitWarm)
+        GL.glUniform1f(cSplitCool, pack.splitCool)
         GL.glUniform2f(cResolution, surfaceW.toFloat(), surfaceH.toFloat())
         val glow = sunAlpha * pack.sunGlow
         val sunScreen = if (glow > 0.01f) projectToScreen(sunWorldX, sunWorldY, sunWorldZ) else null
@@ -1402,6 +1518,7 @@ class GLRenderer(
         GL.glActiveTexture(GL.GL_TEXTURE0)
         GL.glUniform1f(tUsunShade, 0f)
         GL.glUniform3f(tUchunkOrigin, 0f, 0f, 0f)
+        applyLightingUniforms()
 
         // Gradient atmosphere first: it replaces the flat clear colour as the sky
         drawSkyGradient()
@@ -1494,11 +1611,13 @@ class GLRenderer(
             var vi = 0
 
             fun pushQuad(
+                shade: Float,
                 ax: Float, ay: Float, az: Float,
                 bx: Float, by: Float, bz: Float,
                 cx: Float, cy: Float, cz: Float,
                 dx: Float, dy: Float, dz: Float,
             ) {
+                if (vi + 48 > cloudVerts.size) return
                 val xs = floatArrayOf(ax, bx, cx, ax, cx, dx)
                 val ys = floatArrayOf(ay, by, cy, ay, cy, dy)
                 val zs = floatArrayOf(az, bz, cz, az, cz, dz)
@@ -1510,38 +1629,45 @@ class GLRenderer(
                     cloudVerts[vi++] = zs[k]
                     cloudVerts[vi++] = us[k]
                     cloudVerts[vi++] = vs[k]
-                    cloudVerts[vi++] = 1f; cloudVerts[vi++] = 1f; cloudVerts[vi++] = 1f
+                    cloudVerts[vi++] = shade; cloudVerts[vi++] = shade; cloudVerts[vi++] = shade
                 }
             }
 
-            val yTop = CloudField.ALTITUDE.toFloat()
-            val yBottom = (CloudField.ALTITUDE - CloudField.THICKNESS).toFloat()
             val drift = CloudField.driftOffset(game.cloudTime)
             for (c in cloudList) {
                 val x0 = c[0].toFloat(); val z0 = c[1].toFloat()
                 val x1 = c[2].toFloat(); val z1 = c[3].toFloat()
-                // Bottom and top slabs
-                pushQuad(x0, yBottom, z0, x1, yBottom, z0, x1, yBottom, z1, x0, yBottom, z1)
-                pushQuad(x0, yTop, z0, x0, yTop, z1, x1, yTop, z1, x1, yTop, z0)
+                val yBottom = c[4].toFloat(); val yTop = c[5].toFloat()
+                // Shaded box: the top catches the sky, the underside stays dark, the sides sit
+                // between them, so a cloud body reads as volume instead of a flat card
+                pushQuad(0.96f, x0, yTop, z0, x0, yTop, z1, x1, yTop, z1, x1, yTop, z0)
+                pushQuad(0.58f, x0, yBottom, z0, x1, yBottom, z0, x1, yBottom, z1, x0, yBottom, z1)
                 // Side skirts only where the neighbouring cell has no cloud (undo the drift)
                 val cxCell = Math.round((c[0] - drift) / CloudField.CELL).toInt()
                 val czCell = Math.round(c[1] / CloudField.CELL).toInt()
                 if (!CloudField.hasCloud(cxCell - 1, czCell)) {
-                    pushQuad(x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
+                    pushQuad(0.76f, x0, yBottom, z0, x0, yBottom, z1, x0, yTop, z1, x0, yTop, z0)
                 }
                 if (!CloudField.hasCloud(cxCell + 1, czCell)) {
-                    pushQuad(x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
+                    pushQuad(0.76f, x1, yBottom, z1, x1, yBottom, z0, x1, yTop, z0, x1, yTop, z1)
                 }
                 if (!CloudField.hasCloud(cxCell, czCell - 1)) {
-                    pushQuad(x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
+                    pushQuad(0.68f, x1, yBottom, z0, x0, yBottom, z0, x0, yTop, z0, x1, yTop, z0)
                 }
                 if (!CloudField.hasCloud(cxCell, czCell + 1)) {
-                    pushQuad(x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
+                    pushQuad(0.68f, x0, yBottom, z1, x1, yBottom, z1, x1, yTop, z1, x0, yTop, z1)
                 }
             }
             GL.glUseProgram(terrainProgram)
-        setTerrainGrading()
             setTerrainGrading()
+            applyLightingUniforms()
+            // Clouds are lit by the sky alone: no sun shadow, a bright neutral ambient, and the
+            // per-face vertex shading baked above carries the volume.
+            GL.glUniform1f(tUsunShade, 0f)
+            GL.glUniform3f(tUskyColor, 1f, 1f, 1f)
+            GL.glUniform3f(tUgroundColor, 0.72f, 0.78f, 0.88f)
+            GL.glUniform1f(tUsurfaceDetail, 0f)
+            GL.glDisableVertexAttribArray(tAnrm)
             GL.glActiveTexture(GL.GL_TEXTURE0)
             GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
             GL.glUniform1i(tUtex, 0)
@@ -1580,6 +1706,7 @@ class GLRenderer(
         // ---- Opaque terrain pass
         GL.glUseProgram(terrainProgram)
         setTerrainGrading()
+        applyLightingUniforms()
         GL.glActiveTexture(GL.GL_TEXTURE0)
         GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
         GL.glUniform1i(tUtex, 0)
@@ -1726,6 +1853,9 @@ class GLRenderer(
         // ---- Water pass (translucent, depth-write off)
         GL.glUseProgram(terrainProgram)
         setTerrainGrading()
+        applyLightingUniforms()
+        // Water shades itself: fresnel sky reflection, ripples and a sun glint
+        GL.glUniform1f(tUwaterMix, 1f)
         GL.glActiveTexture(GL.GL_TEXTURE0)
         GL.glBindTexture(GL.GL_TEXTURE_2D, atlasTexture)
         GL.glUniform1i(tUtex, 0)
@@ -1765,6 +1895,7 @@ class GLRenderer(
         }
         GL.glDepthMask(true)
         GL.glDisable(GL.GL_BLEND)
+        GL.glUniform1f(tUwaterMix, 0f)
 
         // ---- Precipitation pass (rain streaks / snow specks), blended over the wet world
         val precipitation = game.precipitation

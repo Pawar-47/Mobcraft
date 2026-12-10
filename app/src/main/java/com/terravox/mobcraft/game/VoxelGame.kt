@@ -156,6 +156,8 @@ class VoxelGame(
     private var touchFlyDown = false
     private var stepDist = 0.0
     private var walkBobPhase = 0.0
+    /** Camera lag left over from a block step-up: the view glides up instead of snapping. */
+    private var stepLag = 0.0
     private var currentEyeHeight = STAND_EYE_HEIGHT
     private var fallPeakY = 60.0
     var cameraMode = CameraMode.FIRST_PERSON
@@ -254,6 +256,14 @@ class VoxelGame(
     /** Unit vector towards the sun, and how strongly sunlight shades terrain (0 at night). */
     var sunDirX = 0.0; var sunDirY = 0.0; var sunDirZ = 0.0
     var sunStrength = 0f
+    /** Warm sunlight colour for the current elevation: white at noon, orange near the horizon. */
+    var sunLightR = 1f
+        private set
+    var sunLightG = 0.97f
+        private set
+    var sunLightB = 0.92f
+        private set
+    private val sunLightScratch = FloatArray(3)
     var isUnderwaterNow = false
         private set
     var highlightX = 0.0; var highlightY = 0.0; var highlightZ = 0.0
@@ -1223,6 +1233,15 @@ class VoxelGame(
         return false
     }
 
+    /**
+     * Climbs one block lip: the body moves up immediately (collision is AABB-exact), while the
+     * camera keeps a lag that [StepClimb] glides out, so the view rises smoothly instead of snapping.
+     */
+    private fun stepUp(step: Double) {
+        playerY += step
+        stepLag = StepClimb.afterStep(stepLag, step)
+    }
+
     private fun updatePlayer(dt: Double) {
         if (isDead) return
 
@@ -1295,7 +1314,7 @@ class VoxelGame(
             }
         } else if (onGround && !isCrouching && !collidesAABB(nx, playerY + 1.02, playerZ)) {
             playerX = nx
-            playerY += 1.02
+            stepUp(1.02)
         } else {
             velX = 0.0
         }
@@ -1309,7 +1328,7 @@ class VoxelGame(
             }
         } else if (onGround && !isCrouching && !collidesAABB(playerX, playerY + 1.02, nz)) {
             playerZ = nz
-            playerY += 1.02
+            stepUp(1.02)
         } else {
             velZ = 0.0
         }
@@ -1372,6 +1391,8 @@ class VoxelGame(
         // Smooth eye height + dynamic sprint FOV
         val targetEye = if (isCrouching) CROUCH_EYE_HEIGHT else STAND_EYE_HEIGHT
         currentEyeHeight = MathUtils.damp(currentEyeHeight, targetEye, 16.0, dt)
+        // A block step lifts the camera over ~0.16 s instead of snapping it a full block
+        stepLag = StepClimb.decay(stepLag, dt)
 
         val targetFov = if (sprinting) SPRINT_FOV else BASE_FOV
         if (Math.abs(currentFov - targetFov) > 0.03) {
@@ -1395,7 +1416,7 @@ class VoxelGame(
             val bobOffset = WalkBob.eyeRise(walkBobPhase, walking)
             val sway = WalkBob.eyeSway(walkBobPhase, walking)
             camX = eyeX + cos(yaw) * sway
-            camY = eyeY + bobOffset
+            camY = eyeY - stepLag + bobOffset
             camZ = eyeZ - sin(yaw) * sway
             camTargetX = camX + dirForCamera(0); camTargetY = camY + dirForCamera(1); camTargetZ = camZ + dirForCamera(2)
         } else {
@@ -1530,25 +1551,36 @@ class VoxelGame(
             avatarFigure.rootZ = pz
             avatarFigure.rootRY = yaw
             val legSwing = if (horizSpeed > 0.3) sin(avatarWalkPhase) * 0.55 else 0.0
-            avatarFigure.parts[0].rotX = legSwing
-            avatarFigure.parts[1].rotX = -legSwing
-            avatarFigure.parts[4].rotX = -legSwing * 0.7
-            avatarFigure.parts[5].rotX = legSwing * 0.7 + swing * 0.9
+            // Climbing a block lip: the legs take a short stride and the body leans into the step
+            val climb = StepClimb.strideBlend(stepLag)
+            val climbSwing = sin(avatarWalkPhase + Math.PI * 0.5) * 0.45 * climb
+            avatarFigure.parts[0].rotX = legSwing - climbSwing
+            avatarFigure.parts[1].rotX = -legSwing + climbSwing
+            avatarFigure.parts[4].rotX = -legSwing * 0.7 + climbSwing * 0.6
+            avatarFigure.parts[5].rotX = legSwing * 0.7 + swing * 0.9 - climbSwing * 0.6
+            // Lean into the step instead of standing bolt upright mid-climb
+            avatarFigure.rootRX = climb * 0.10
             // Head pitch (parts 6..8 share the head pivot)
             for (i in 6..8) avatarFigure.parts[i].rotX = pitch * 0.75
+        } else {
+            avatarFigure.rootRX = 0.0
         }
     }
 
     // ------------------------------------------------------------------- sky
 
     private fun updateSkyAndSun(dt: Double): Boolean {
-        timeOfDay = (timeOfDay + dt * 0.0028) % 1.0 // ~6 minute full day/night cycle
+        timeOfDay = SunCycle.advance(timeOfDay, dt) // 20 minute full day/night cycle
         val sunAngle = (timeOfDay - 0.25) * Math.PI * 2
         val sunY = sin(sunAngle)
         val sunDir = DoubleArray(3)
         SunCycle.direction(timeOfDay, sunDir)
         sunDirX = sunDir[0]; sunDirY = sunDir[1]; sunDirZ = sunDir[2]
         sunStrength = MathUtils.clamp(sunY * 3.0, 0.0, 1.0).toFloat()
+        SunCycle.sunlightColor(timeOfDay, sunLightScratch)
+        sunLightR = sunLightScratch[0]
+        sunLightG = sunLightScratch[1]
+        sunLightB = sunLightScratch[2]
 
         val daylight = MathUtils.clamp(sunY * 1.6 + 0.35, 0.0, 1.0)
         val duskFactor = Math.exp(-Math.pow(sunY * 4.2, 2.0))

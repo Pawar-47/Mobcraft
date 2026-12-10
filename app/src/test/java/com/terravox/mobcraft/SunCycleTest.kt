@@ -57,4 +57,30 @@ class SunCycleTest {
             assertEquals(dir(t)[1], SunCycle.elevation(t), 1e-12)
         }
     }
+
+    @Test
+    fun aDayLastsAboutTwentyMinutes() {
+        assertTrue("a day must not race by", SunCycle.DAY_SECONDS >= 900.0)
+        assertTrue("a day must still change within a session", SunCycle.DAY_SECONDS <= 2400.0)
+        // Ten seconds of play must move the sun by a fraction of a percent of the sky
+        val moved = SunCycle.advance(SunCycle.SUNRISE, 10.0) - SunCycle.SUNRISE
+        assertTrue("the sun must drift slowly: $moved", moved > 0.0 && moved < 0.02)
+        // A full day returns to the same point, and the cycle wraps through midnight
+        assertEquals(SunCycle.SUNRISE, SunCycle.advance(SunCycle.SUNRISE, SunCycle.DAY_SECONDS), 1e-9)
+        assertEquals(0.5, SunCycle.advance(0.9, SunCycle.DAY_SECONDS * 0.6), 1e-9)
+        assertEquals(0.0, SunCycle.advance(0.0, 0.0), 1e-9)
+    }
+
+    @Test
+    fun sunlightIsWarmAtTheHorizonAndWhiteAtNoon() {
+        val dawn = FloatArray(3)
+        SunCycle.sunlightColor(SunCycle.SUNRISE + 0.005, dawn)
+        val noon = FloatArray(3)
+        SunCycle.sunlightColor(0.5, noon)
+
+        assertEquals("sunlight must stay red-led at noon", 1.0f, noon[0], 1e-6f)
+        assertTrue("a low sun must be warm (low blue)", dawn[2] < noon[2] - 0.2f)
+        assertTrue("a low sun must be warmer than yellow-white", dawn[1] < noon[1])
+        assertTrue("the sun must never go negative", dawn[2] > 0.3f)
+    }
 }

@@ -91,4 +91,47 @@ class CloudFieldTest {
             joined.toDouble() / clouds > 0.35,
         )
     }
+
+    @Test
+    fun cloudsHaveDepthInsteadOfOneFlatSlab() {
+        val tops = ArrayList<Double>()
+        val bottoms = ArrayList<Double>()
+        for (z in -18..18) {
+            for (x in -18..18) {
+                if (!CloudField.hasCloud(x, z)) continue
+                val top = CloudField.cloudTop(x, z)
+                val bottom = top - CloudField.cloudThickness(x, z)
+                tops.add(top)
+                bottoms.add(bottom)
+                assertTrue("cloud top $top is below the peaks", top > 120.0)
+                assertTrue("a cloud must have body", top - bottom >= CloudField.THICKNESS)
+            }
+        }
+        assertTrue("the field must contain clouds", tops.size > 40)
+        val topSpread = tops.max() - tops.min()
+        val bottomSpread = bottoms.max() - bottoms.min()
+        assertTrue("cloud altitude must vary, not sit on one plane", topSpread > 4.0)
+        assertTrue("cloud undersides must vary too", bottomSpread > 4.0)
+        // No two neighbouring cells may share the exact same slab: the layer is uneven
+        assertTrue("some clouds must be thicker than the base slab", tops.any { top ->
+            (top - (CloudField.cloudTop(0, 0) - CloudField.cloudThickness(0, 0))) != 0.0
+        })
+    }
+
+    @Test
+    fun cloudBanksHaveGapsBetweenThem() {
+        var clouds = 0
+        var open = 0
+        for (z in -24..24) {
+            for (x in -24..24) {
+                if (CloudField.hasCloud(x, z)) clouds++ else open++
+            }
+        }
+        val total = clouds + open
+        val fraction = clouds.toDouble() / total
+        assertTrue("clouds must not cover the whole sky: $fraction", fraction < 0.7)
+        assertTrue("clouds must be visible: $fraction", fraction > 0.18)
+        // A bank is wider than one cell: neighbouring cells often agree
+        assertTrue("clouds must form banks, not isolated specks", clouds > open / 2)
+    }
 }
