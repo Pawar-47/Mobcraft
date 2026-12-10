@@ -117,7 +117,7 @@ class TouchControlsView(
     private var pinchStartSize = 0f
 
     private val longPressMine = Runnable {
-        if (lookPointer != -1 && !lookMined && lookMoved < dp(10)) {
+        if (lookPointer != -1 && !lookMined && lookMoved < dp(10f)) {
             lookMined = true
             dispatcher.press(GameAction.MINE, now())
         }
@@ -353,13 +353,13 @@ class TouchControlsView(
                         val clamp = if (dist > maxR) maxR / dist else 1f
                         stickDx = dx * clamp / maxR
                         stickDy = dy * clamp / maxR
-                        sinkMove(stickDx, stickDy)
+                        sinkMove(stickDx.toDouble(), stickDy.toDouble())
                         invalidate()
                     } else if (id == lookPointer) {
                         val dx = x - lookX
                         val dy = y - lookY
                         lookMoved += hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                        if (lookMoved > dp(10)) removeCallbacks(longPressMine)
+                        if (lookMoved > dp(10f)) removeCallbacks(longPressMine)
                         lookX = x
                         lookY = y
                         sinkLook(dx, dy)
@@ -381,7 +381,7 @@ class TouchControlsView(
                 val index = if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) event.actionIndex else 0
                 val id = event.getPointerId(index)
                 val quickTap = id == lookPointer && event.actionMasked != MotionEvent.ACTION_CANCEL &&
-                    !lookMined && lookMoved < dp(10) && System.currentTimeMillis() - lookDownAt < 250
+                    !lookMined && lookMoved < dp(10f) && System.currentTimeMillis() - lookDownAt < 250
                 if (id == stickPointer) {
                     stickPointer = -1
                     stickDx = 0f
@@ -573,7 +573,7 @@ class ControlEditorSheet(
     private fun build() {
         card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(14))
+            setPadding(dp(14f), dp(10f), dp(14f), dp(14f))
             setBackgroundColor(0xF00B1220.toInt())
         }
 
@@ -775,7 +775,7 @@ class ControlEditorSheet(
             textSize = 9f
             setTextColor(0xFF94A3B8.toInt())
             setBackgroundColor(0xFF111827.toInt())
-            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
             maxLines = 4
         }
         card.addView(ioText)
