@@ -24,8 +24,16 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
   magnet pickup ("pop" SFX); falling sand & gravel with support checks.
 - Passive wildlife (stag, sheep, boar, cow, pig, chicken) that flee when hit and drop meat;
   hostile night mobs: Crag Stalkers and Minecraft-style Zombies with raised arms.
-- Tools: pickaxes, axes, spades (shovels), swords across wood/stone/iron/aetherite tiers with
-  mining speeds and durability; food items with hunger restore (berries, bread, raw meats...).
+- Tools: pickaxes, axes, spades (shovels), swords across timber/cobble/gilded/forged iron/prism
+  diamond/aetherite tiers with mining speeds and durability; food with hunger restore (berries,
+  bread, raw and seared meats...). Gold mines fastest but breaks soonest and cannot harvest iron.
+- Palette: 68 blocks — granite, basalt slate, loam, meadow turf, dune sand, sandstone, snowpack,
+  glacial ice, clay, gravel, water, birch/spruce/umbra/oak/cedar/savanna/rainforest timber and
+  canopies, ten ore seams (coal, copper, iron, gold, emerald, prism diamond, aetherite, azurite,
+  emberdust, quartz), milled planks, hewn cobble, cut stone brick, mossy stone brick, kiln brick,
+  smooth stone, polished granite/andesite/diorite, mossy cobble, pressed azurite/emberdust/copper/
+  iron/gold/prism-diamond/emerald/quartz/prismarine blocks, artisan bench, ore smelter, village
+  light, ruin masonry, terracotta, woven shingles, settlement pavers.
 - Minecraft third-person camera: exact first-person pitch/yaw, 4.0-block arm with wall clip
   (front camera looks back at the player); sprint FOV kick; walk bob.
 - Touch controls follow Pocket Edition: visible virtual joystick (bottom-left), drag anywhere
@@ -56,8 +64,14 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 ## Original world identity
 12-biome multi-noise climate, warped continentalness/erosion/ridged-peaks splines, drainage
 rivers, dual-frequency 3D caves, mineral registry (coal/copper/iron/gold/emerald/aetherite/
-diamond), procedural villages (paths, well, cottages, smithy, irrigated farm), ancient ruins,
-oak/pine/acacia/jungle trees, Aetherite as the signature original mineral.
+diamond/azurite/emberdust/quartz), procedural villages (paths, well, cottages, smithy, irrigated
+farm), ancient ruins, mixed oak/birch/umbra woodland, cedar taiga, acacia steppe and rainforest
+jungle trees, Aetherite as the signature original mineral.
+
+## Content scale
+68 blocks, 102 items, 64 recipes, 10 mineral families — all original names, colours and procedural
+textures. The reference app ships roughly 310 blocks, 400 items and 439 recipes, so the palette is
+still the main gap (`ContentRegistryTest` pins the current floor so it cannot silently shrink).
 
 ## Build
 Requires JDK 17. `./gradlew assembleDebug` (wrapper included) or `gradle assembleDebug`.

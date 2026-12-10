@@ -46,6 +46,35 @@ object BlockId {
     const val GRAIN_CROP = 39
     /** Vanilla-style village light source (replaces the out-of-place sea lantern). */
     const val LIGHT_BLOCK = 40
+
+    // ---- Building palette: the timber species, cut stone and mineral blocks of the reference
+    const val BIRCH_TIMBER = 41
+    const val BIRCH_LEAVES = 42
+    const val SPRUCE_TIMBER = 43
+    const val SPRUCE_LEAVES = 44
+    const val DARK_TIMBER = 45
+    const val DARK_LEAVES = 46
+    const val STONE_BRICK = 47
+    const val MOSSY_STONE_BRICK = 48
+    const val BRICK = 49
+    const val SMOOTH_STONE = 50
+    const val POLISHED_GRANITE = 51
+    const val POLISHED_ANDESITE = 52
+    const val POLISHED_DIORITE = 53
+    const val MOSSY_COBBLE = 54
+    const val LAPIS_BLOCK = 55
+    const val REDSTONE_BLOCK = 56
+    const val COPPER_BLOCK = 57
+    const val IRON_BLOCK = 58
+    const val GOLD_BLOCK = 59
+    const val DIAMOND_BLOCK = 60
+    const val EMERALD_BLOCK = 61
+    const val QUARTZ_BLOCK = 62
+    const val PRISMARINE = 63
+    const val DARK_PRISMARINE = 64
+    const val LAPIS_ORE = 65
+    const val REDSTONE_ORE = 66
+    const val QUARTZ_ORE = 67
 }
 
 object ToolTier {
@@ -53,7 +82,8 @@ object ToolTier {
     const val WOOD = 1
     const val STONE = 2
     const val IRON = 3
-    const val AETHERITE = 4
+    const val DIAMOND = 4
+    const val AETHERITE = 5
 }
 
 object ItemId {
@@ -108,6 +138,57 @@ object ItemId {
     const val PORKCHOP = 116
     const val RAW_CHICKEN = 117
     const val LIGHT_BLOCK = 118
+
+    // Food items with hunger restore
+    const val COOKED_BEEF = 223
+    const val COOKED_PORK = 224
+    const val COOKED_CHICKEN = 225
+
+    // Building palette block items
+    const val BIRCH_TIMBER_ITEM = 120
+    const val BIRCH_LEAVES_ITEM = 121
+    const val SPRUCE_TIMBER_ITEM = 122
+    const val SPRUCE_LEAVES_ITEM = 123
+    const val DARK_TIMBER_ITEM = 124
+    const val DARK_LEAVES_ITEM = 125
+    const val STONE_BRICK_ITEM = 126
+    const val MOSSY_STONE_BRICK_ITEM = 127
+    const val BRICK_ITEM = 128
+    const val SMOOTH_STONE_ITEM = 129
+    const val POLISHED_GRANITE_ITEM = 130
+    const val POLISHED_ANDESITE_ITEM = 131
+    const val POLISHED_DIORITE_ITEM = 132
+    const val MOSSY_COBBLE_ITEM = 133
+    const val LAPIS_BLOCK_ITEM = 134
+    const val REDSTONE_BLOCK_ITEM = 135
+    const val COPPER_BLOCK_ITEM = 136
+    const val IRON_BLOCK_ITEM = 137
+    const val GOLD_BLOCK_ITEM = 138
+    const val DIAMOND_BLOCK_ITEM = 139
+    const val EMERALD_BLOCK_ITEM = 140
+    const val QUARTZ_BLOCK_ITEM = 141
+    const val PRISMARINE_ITEM = 142
+    const val DARK_PRISMARINE_ITEM = 143
+
+    // Palette resources (ore drops, charcoal from the smelter)
+    const val LAPIS_SHARD = 144
+    const val REDSTONE_DUST = 145
+    const val QUARTZ_SHARD = 146
+    const val CHARCOAL = 147
+
+    // Gold and diamond tool tiers, plus the missing iron/aetherite axe and blade
+    const val GOLD_PICKAXE = 211
+    const val GOLD_AXE = 212
+    const val GOLD_BLADE = 213
+    const val GOLD_SHOVEL = 214
+    const val DIAMOND_PICKAXE = 215
+    const val DIAMOND_AXE = 216
+    const val DIAMOND_BLADE = 217
+    const val DIAMOND_SHOVEL = 218
+    const val IRON_AXE = 219
+    const val IRON_BLADE = 220
+    const val AETHER_AXE = 221
+    const val AETHER_SHOVEL = 222
 
     // Tools
     const val WOOD_PICKAXE = 200
@@ -212,7 +293,7 @@ class CraftingRecipe(
     val requiresSmelter: Boolean = false,
 )
 
-val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(48).also { arr ->
+val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(128).also { arr ->
     fun def(
         id: Int, name: String, hardness: Double, tool: String, tier: Int,
         drop: Int, dropCount: Int, solid: Boolean, opaque: Boolean, liquid: Boolean,
@@ -263,6 +344,41 @@ val BLOCK_REGISTRY: Array<BlockDef?> = arrayOfNulls<BlockDef?>(48).also { arr ->
     def(BlockId.THATCH_ROOF, "Woven Shingle Roof", 0.9, "axe", ToolTier.HAND, ItemId.THATCH_ROOF_BLOCK, 1, true, true, false, 46, 46, 30, placeable = ItemId.THATCH_ROOF_BLOCK)
     def(BlockId.GRAIN_CROP, "Golden Grain", 0.25, "any", ToolTier.HAND, ItemId.GRAIN_BUNDLE, 2, false, false, false, 47, 47, 47)
     def(BlockId.LIGHT_BLOCK, "Village Light", 0.35, "any", ToolTier.HAND, ItemId.LIGHT_BLOCK, 1, true, false, false, 55, 55, 55, emissive = true, placeable = ItemId.LIGHT_BLOCK)
+
+    // ---- Timber species (birch, spruce, umbra) — same rules as oak, their own bark and canopy
+    def(BlockId.BIRCH_TIMBER, "Birch Timber", 1.4, "axe", ToolTier.HAND, ItemId.BIRCH_TIMBER_ITEM, 1, true, true, false, 59, 58, 59, placeable = ItemId.BIRCH_TIMBER_ITEM)
+    def(BlockId.BIRCH_LEAVES, "Birch Canopy", 0.35, "any", ToolTier.HAND, ItemId.WILD_BERRY, 1, true, false, false, 60, 60, 60, tintFoliage = true, placeable = ItemId.BIRCH_LEAVES_ITEM)
+    def(BlockId.SPRUCE_TIMBER, "Spruce Timber", 1.6, "axe", ToolTier.HAND, ItemId.SPRUCE_TIMBER_ITEM, 1, true, true, false, 62, 61, 62, placeable = ItemId.SPRUCE_TIMBER_ITEM)
+    def(BlockId.SPRUCE_LEAVES, "Spruce Needles", 0.35, "any", ToolTier.HAND, ItemId.WILD_BERRY, 1, true, false, false, 63, 63, 63, tintFoliage = true, placeable = ItemId.SPRUCE_LEAVES_ITEM)
+    def(BlockId.DARK_TIMBER, "Umbra Timber", 1.7, "axe", ToolTier.HAND, ItemId.DARK_TIMBER_ITEM, 1, true, true, false, 65, 64, 65, placeable = ItemId.DARK_TIMBER_ITEM)
+    def(BlockId.DARK_LEAVES, "Umbra Canopy", 0.35, "any", ToolTier.HAND, ItemId.WILD_BERRY, 1, true, false, false, 66, 66, 66, tintFoliage = true, placeable = ItemId.DARK_LEAVES_ITEM)
+
+    // ---- Cut stone, brick and polished blocks (cutting the stone you already mine)
+    def(BlockId.STONE_BRICK, "Cut Stone Brick", 2.4, "pickaxe", ToolTier.WOOD, ItemId.STONE_BRICK_ITEM, 1, true, true, false, 67, 67, 67, placeable = ItemId.STONE_BRICK_ITEM)
+    def(BlockId.MOSSY_STONE_BRICK, "Mossy Stone Brick", 2.4, "pickaxe", ToolTier.WOOD, ItemId.MOSSY_STONE_BRICK_ITEM, 1, true, true, false, 68, 68, 68, placeable = ItemId.MOSSY_STONE_BRICK_ITEM)
+    def(BlockId.BRICK, "Kiln Brick", 2.2, "pickaxe", ToolTier.WOOD, ItemId.BRICK_ITEM, 1, true, true, false, 69, 69, 69, placeable = ItemId.BRICK_ITEM)
+    def(BlockId.SMOOTH_STONE, "Smooth Stone", 2.2, "pickaxe", ToolTier.WOOD, ItemId.SMOOTH_STONE_ITEM, 1, true, true, false, 70, 70, 70, placeable = ItemId.SMOOTH_STONE_ITEM)
+    def(BlockId.POLISHED_GRANITE, "Polished Granite", 2.3, "pickaxe", ToolTier.WOOD, ItemId.POLISHED_GRANITE_ITEM, 1, true, true, false, 71, 71, 71, placeable = ItemId.POLISHED_GRANITE_ITEM)
+    def(BlockId.POLISHED_ANDESITE, "Polished Andesite", 2.3, "pickaxe", ToolTier.WOOD, ItemId.POLISHED_ANDESITE_ITEM, 1, true, true, false, 72, 72, 72, placeable = ItemId.POLISHED_ANDESITE_ITEM)
+    def(BlockId.POLISHED_DIORITE, "Polished Diorite", 2.3, "pickaxe", ToolTier.WOOD, ItemId.POLISHED_DIORITE_ITEM, 1, true, true, false, 73, 73, 73, placeable = ItemId.POLISHED_DIORITE_ITEM)
+    def(BlockId.MOSSY_COBBLE, "Mossy Cobble", 2.0, "pickaxe", ToolTier.WOOD, ItemId.MOSSY_COBBLE_ITEM, 1, true, true, false, 74, 74, 74, placeable = ItemId.MOSSY_COBBLE_ITEM)
+
+    // ---- Mineral blocks (nine shards/ingots pressed into a block, as in the reference)
+    def(BlockId.LAPIS_BLOCK, "Azurite Block", 2.2, "pickaxe", ToolTier.STONE, ItemId.LAPIS_BLOCK_ITEM, 1, true, true, false, 75, 75, 75, placeable = ItemId.LAPIS_BLOCK_ITEM)
+    def(BlockId.REDSTONE_BLOCK, "Emberdust Block", 2.6, "pickaxe", ToolTier.WOOD, ItemId.REDSTONE_BLOCK_ITEM, 1, true, true, false, 76, 76, 76, placeable = ItemId.REDSTONE_BLOCK_ITEM)
+    def(BlockId.COPPER_BLOCK, "Copper Block", 2.8, "pickaxe", ToolTier.STONE, ItemId.COPPER_BLOCK_ITEM, 1, true, true, false, 77, 77, 77, placeable = ItemId.COPPER_BLOCK_ITEM)
+    def(BlockId.IRON_BLOCK, "Iron Block", 3.2, "pickaxe", ToolTier.STONE, ItemId.IRON_BLOCK_ITEM, 1, true, true, false, 78, 78, 78, placeable = ItemId.IRON_BLOCK_ITEM)
+    def(BlockId.GOLD_BLOCK, "Gold Block", 3.2, "pickaxe", ToolTier.IRON, ItemId.GOLD_BLOCK_ITEM, 1, true, true, false, 79, 79, 79, placeable = ItemId.GOLD_BLOCK_ITEM)
+    def(BlockId.DIAMOND_BLOCK, "Prism Diamond Block", 3.6, "pickaxe", ToolTier.IRON, ItemId.DIAMOND_BLOCK_ITEM, 1, true, true, false, 80, 80, 80, placeable = ItemId.DIAMOND_BLOCK_ITEM)
+    def(BlockId.EMERALD_BLOCK, "Emerald Block", 3.4, "pickaxe", ToolTier.IRON, ItemId.EMERALD_BLOCK_ITEM, 1, true, true, false, 81, 81, 81, placeable = ItemId.EMERALD_BLOCK_ITEM)
+    def(BlockId.QUARTZ_BLOCK, "Quartz Block", 2.1, "pickaxe", ToolTier.WOOD, ItemId.QUARTZ_BLOCK_ITEM, 1, true, true, false, 82, 82, 82, placeable = ItemId.QUARTZ_BLOCK_ITEM)
+    def(BlockId.PRISMARINE, "Tidal Prismarine", 2.4, "pickaxe", ToolTier.WOOD, ItemId.PRISMARINE_ITEM, 1, true, true, false, 83, 83, 83, placeable = ItemId.PRISMARINE_ITEM)
+    def(BlockId.DARK_PRISMARINE, "Deep Prismarine", 2.6, "pickaxe", ToolTier.WOOD, ItemId.DARK_PRISMARINE_ITEM, 1, true, true, false, 84, 84, 84, placeable = ItemId.DARK_PRISMARINE_ITEM)
+
+    // ---- Palette ores (azurite, emberdust, quartz seams in the stone)
+    def(BlockId.LAPIS_ORE, "Azurite Seam", 3.0, "pickaxe", ToolTier.STONE, ItemId.LAPIS_SHARD, 4, true, true, false, 85, 85, 85)
+    def(BlockId.REDSTONE_ORE, "Emberdust Seam", 3.8, "pickaxe", ToolTier.IRON, ItemId.REDSTONE_DUST, 4, true, true, false, 86, 86, 86)
+    def(BlockId.QUARTZ_ORE, "Quartz Seam", 2.4, "pickaxe", ToolTier.WOOD, ItemId.QUARTZ_SHARD, 2, true, true, false, 87, 87, 87)
 }
 
 fun blockDef(id: Int): BlockDef? = if (id in BLOCK_REGISTRY.indices) BLOCK_REGISTRY[id] else null
@@ -315,6 +431,31 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls<ItemDef?>(256).also { arr ->
     def(ItemId.THATCH_ROOF_BLOCK, "Woven Shingles", "block", 64, 0xc99448, 46, BlockId.THATCH_ROOF)
     def(ItemId.LIGHT_BLOCK, "Village Light", "block", 64, 0xffe9a8, 55, BlockId.LIGHT_BLOCK)
 
+    def(ItemId.BIRCH_TIMBER_ITEM, "Birch Timber", "block", 64, 0xd8d4c8, 58, BlockId.BIRCH_TIMBER)
+    def(ItemId.BIRCH_LEAVES_ITEM, "Birch Canopy", "block", 64, 0x8fb56a, 60, BlockId.BIRCH_LEAVES)
+    def(ItemId.SPRUCE_TIMBER_ITEM, "Spruce Timber", "block", 64, 0x5a3d24, 61, BlockId.SPRUCE_TIMBER)
+    def(ItemId.SPRUCE_LEAVES_ITEM, "Spruce Needles", "block", 64, 0x35604a, 63, BlockId.SPRUCE_LEAVES)
+    def(ItemId.DARK_TIMBER_ITEM, "Umbra Timber", "block", 64, 0x352518, 64, BlockId.DARK_TIMBER)
+    def(ItemId.DARK_LEAVES_ITEM, "Umbra Canopy", "block", 64, 0x2c5233, 66, BlockId.DARK_LEAVES)
+    def(ItemId.STONE_BRICK_ITEM, "Cut Stone Brick", "block", 64, 0x82868d, 67, BlockId.STONE_BRICK)
+    def(ItemId.MOSSY_STONE_BRICK_ITEM, "Mossy Stone Brick", "block", 64, 0x6d7f68, 68, BlockId.MOSSY_STONE_BRICK)
+    def(ItemId.BRICK_ITEM, "Kiln Brick", "block", 64, 0x9d5a45, 69, BlockId.BRICK)
+    def(ItemId.SMOOTH_STONE_ITEM, "Smooth Stone", "block", 64, 0x8d9198, 70, BlockId.SMOOTH_STONE)
+    def(ItemId.POLISHED_GRANITE_ITEM, "Polished Granite", "block", 64, 0x9a7a6a, 71, BlockId.POLISHED_GRANITE)
+    def(ItemId.POLISHED_ANDESITE_ITEM, "Polished Andesite", "block", 64, 0x7f858c, 72, BlockId.POLISHED_ANDESITE)
+    def(ItemId.POLISHED_DIORITE_ITEM, "Polished Diorite", "block", 64, 0xc3c8cd, 73, BlockId.POLISHED_DIORITE)
+    def(ItemId.MOSSY_COBBLE_ITEM, "Mossy Cobble", "block", 64, 0x6b7a63, 74, BlockId.MOSSY_COBBLE)
+    def(ItemId.LAPIS_BLOCK_ITEM, "Azurite Block", "block", 64, 0x2f5fc4, 75, BlockId.LAPIS_BLOCK)
+    def(ItemId.REDSTONE_BLOCK_ITEM, "Emberdust Block", "block", 64, 0xb42a1e, 76, BlockId.REDSTONE_BLOCK)
+    def(ItemId.COPPER_BLOCK_ITEM, "Copper Block", "block", 64, 0xc0703f, 77, BlockId.COPPER_BLOCK)
+    def(ItemId.IRON_BLOCK_ITEM, "Iron Block", "block", 64, 0xd3dae2, 78, BlockId.IRON_BLOCK)
+    def(ItemId.GOLD_BLOCK_ITEM, "Gold Block", "block", 64, 0xf7c948, 79, BlockId.GOLD_BLOCK)
+    def(ItemId.DIAMOND_BLOCK_ITEM, "Prism Diamond Block", "block", 64, 0x5fd8ea, 80, BlockId.DIAMOND_BLOCK)
+    def(ItemId.EMERALD_BLOCK_ITEM, "Emerald Block", "block", 64, 0x2fbf60, 81, BlockId.EMERALD_BLOCK)
+    def(ItemId.QUARTZ_BLOCK_ITEM, "Quartz Block", "block", 64, 0xe9e5da, 82, BlockId.QUARTZ_BLOCK)
+    def(ItemId.PRISMARINE_ITEM, "Tidal Prismarine", "block", 64, 0x4f9d92, 83, BlockId.PRISMARINE)
+    def(ItemId.DARK_PRISMARINE_ITEM, "Deep Prismarine", "block", 64, 0x2f5f57, 84, BlockId.DARK_PRISMARINE)
+
     res(ItemId.COAL, "Coal", 64, 0x24262b)
     res(ItemId.COPPER_CHUNK, "Raw Copper", 64, 0xd47448)
     res(ItemId.IRON_CHUNK, "Raw Iron", 64, 0xc4a693)
@@ -334,6 +475,15 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls<ItemDef?>(256).also { arr ->
     food(ItemId.PORKCHOP, "Porkchop", 32, 0xe8a0a8, 5)
     food(ItemId.RAW_CHICKEN, "Raw Chicken", 32, 0xf0e2c8, 3)
 
+    // Palette resources: the new seams drop their own shard, timber becomes charcoal
+    res(ItemId.LAPIS_SHARD, "Azurite Shard", 64, 0x3b6fd4)
+    res(ItemId.REDSTONE_DUST, "Emberdust", 64, 0xc02a1e)
+    res(ItemId.QUARTZ_SHARD, "Quartz Shard", 64, 0xe8e4dc)
+    res(ItemId.CHARCOAL, "Charcoal", 64, 0x33312f)
+    food(ItemId.COOKED_BEEF, "Seared Beef", 32, 0xa8483e, 9)
+    food(ItemId.COOKED_PORK, "Roast Pork", 32, 0xd08a70, 9)
+    food(ItemId.COOKED_CHICKEN, "Roast Fowl", 32, 0xd8b58a, 7)
+
     tool(ItemId.WOOD_PICKAXE, "Timber Pickaxe", "pickaxe", ToolTier.WOOD, 2.5, 3, 60, 0xb58450)
     tool(ItemId.STONE_PICKAXE, "Cobble Pickaxe", "pickaxe", ToolTier.STONE, 4.5, 4, 140, 0x8d949c)
     tool(ItemId.IRON_PICKAXE, "Forged Iron Pickaxe", "pickaxe", ToolTier.IRON, 7.5, 5, 280, 0xdce4ec)
@@ -345,6 +495,20 @@ val ITEM_REGISTRY: Array<ItemDef?> = arrayOfNulls<ItemDef?>(256).also { arr ->
     tool(ItemId.WOOD_SHOVEL, "Timber Spade", "shovel", ToolTier.WOOD, 2.6, 2, 60, 0xb58450)
     tool(ItemId.STONE_SHOVEL, "Cobble Spade", "shovel", ToolTier.STONE, 4.6, 3, 140, 0x8d949c)
     tool(ItemId.IRON_SHOVEL, "Forged Iron Spade", "shovel", ToolTier.IRON, 7.5, 4, 280, 0xdce4ec)
+
+    // Gold mines fast but breaks sooner and cannot mine iron or gold; diamond sits under Aetherite
+    tool(ItemId.GOLD_PICKAXE, "Gilded Pickaxe", "pickaxe", ToolTier.STONE, 6.0, 4, 90, 0xffd24d)
+    tool(ItemId.GOLD_AXE, "Gilded Hatchet", "axe", ToolTier.STONE, 6.4, 5, 90, 0xffd24d)
+    tool(ItemId.GOLD_BLADE, "Gilded Blade", "sword", ToolTier.STONE, 2.4, 8, 90, 0xffd24d)
+    tool(ItemId.GOLD_SHOVEL, "Gilded Spade", "shovel", ToolTier.STONE, 6.0, 3, 90, 0xffd24d)
+    tool(ItemId.DIAMOND_PICKAXE, "Prism Diamond Pickaxe", "pickaxe", ToolTier.DIAMOND, 9.5, 5, 420, 0x68e8ff)
+    tool(ItemId.DIAMOND_AXE, "Prism Diamond Axe", "axe", ToolTier.DIAMOND, 10.0, 6, 420, 0x68e8ff)
+    tool(ItemId.DIAMOND_BLADE, "Prism Diamond Blade", "sword", ToolTier.DIAMOND, 2.8, 11, 420, 0x68e8ff)
+    tool(ItemId.DIAMOND_SHOVEL, "Prism Diamond Spade", "shovel", ToolTier.DIAMOND, 9.5, 5, 420, 0x68e8ff)
+    tool(ItemId.IRON_AXE, "Forged Iron Axe", "axe", ToolTier.IRON, 8.0, 6, 280, 0xdce4ec)
+    tool(ItemId.IRON_BLADE, "Forged Iron Blade", "sword", ToolTier.IRON, 2.6, 9, 280, 0xdce4ec)
+    tool(ItemId.AETHER_AXE, "Aetherite Axe", "axe", ToolTier.AETHERITE, 12.4, 7, 600, 0x39e5d4)
+    tool(ItemId.AETHER_SHOVEL, "Aetherite Spade", "shovel", ToolTier.AETHERITE, 12.0, 6, 600, 0x39e5d4)
 }
 
 fun itemDef(id: Int): ItemDef? = if (id in ITEM_REGISTRY.indices) ITEM_REGISTRY[id] else null
@@ -411,6 +575,9 @@ val MINERAL_REGISTRY: List<MineralRule> = listOf(
     MineralRule(BlockId.EMERALD_ORE, "Emerald", 8, 64, 2, 4, BlockId.STONE, onlyMountains = true),
     MineralRule(BlockId.AETHERITE_ORE, "Aetherite", -15, 22, 4, 4, BlockId.DEEP_SLATE),
     MineralRule(BlockId.DIAMOND_ORE, "Diamond", -15, 10, 3, 3, BlockId.DEEP_SLATE),
+    MineralRule(BlockId.LAPIS_ORE, "Azurite", -8, 44, 5, 6, BlockId.STONE),
+    MineralRule(BlockId.REDSTONE_ORE, "Emberdust", -15, 18, 7, 7, BlockId.STONE),
+    MineralRule(BlockId.QUARTZ_ORE, "Quartz", 6, 78, 4, 5, BlockId.STONE, mountainBonus = 3),
 )
 
 val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
@@ -441,4 +608,48 @@ val CRAFTING_RECIPES: List<CraftingRecipe> = listOf(
     CraftingRecipe("thatch_roof", ItemId.THATCH_ROOF_BLOCK, 4, listOf(Ingredient(ItemId.GRAIN_BUNDLE, 2), Ingredient(ItemId.PLANKS, 2))),
     CraftingRecipe("ruin_brick", ItemId.RUIN_BRICK, 4, listOf(Ingredient(ItemId.COBBLESTONE, 4))),
     CraftingRecipe("village_light", ItemId.LIGHT_BLOCK, 2, listOf(Ingredient(ItemId.IRON_INGOT, 1), Ingredient(ItemId.COAL, 1))),
+
+    // ---- Palette crafting: the timber species, cut stone and mineral blocks
+    CraftingRecipe("planks_birch", ItemId.PLANKS, 4, listOf(Ingredient(ItemId.BIRCH_TIMBER_ITEM, 1))),
+    CraftingRecipe("planks_spruce", ItemId.PLANKS, 4, listOf(Ingredient(ItemId.SPRUCE_TIMBER_ITEM, 1))),
+    CraftingRecipe("planks_dark", ItemId.PLANKS, 4, listOf(Ingredient(ItemId.DARK_TIMBER_ITEM, 1))),
+    CraftingRecipe("stone_bricks", ItemId.STONE_BRICK_ITEM, 4, listOf(Ingredient(ItemId.STONE_BLOCK, 4)), requiresBench = true),
+    CraftingRecipe("mossy_stone_bricks", ItemId.MOSSY_STONE_BRICK_ITEM, 2, listOf(Ingredient(ItemId.STONE_BRICK_ITEM, 2), Ingredient(ItemId.GRAVEL_BLOCK, 1)), requiresBench = true),
+    CraftingRecipe("kiln_brick", ItemId.BRICK_ITEM, 4, listOf(Ingredient(ItemId.CLAY_BLOCK, 2), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
+    CraftingRecipe("smooth_stone", ItemId.SMOOTH_STONE_ITEM, 4, listOf(Ingredient(ItemId.STONE_BLOCK, 4), Ingredient(ItemId.COAL, 1)), requiresSmelter = true),
+    CraftingRecipe("polished_granite", ItemId.POLISHED_GRANITE_ITEM, 4, listOf(Ingredient(ItemId.STONE_BLOCK, 4), Ingredient(ItemId.SAND_BLOCK, 1)), requiresBench = true),
+    CraftingRecipe("polished_andesite", ItemId.POLISHED_ANDESITE_ITEM, 4, listOf(Ingredient(ItemId.COBBLESTONE, 4), Ingredient(ItemId.SAND_BLOCK, 1)), requiresBench = true),
+    CraftingRecipe("polished_diorite", ItemId.POLISHED_DIORITE_ITEM, 4, listOf(Ingredient(ItemId.QUARTZ_SHARD, 2), Ingredient(ItemId.COBBLESTONE, 2)), requiresBench = true),
+    CraftingRecipe("mossy_cobble", ItemId.MOSSY_COBBLE_ITEM, 2, listOf(Ingredient(ItemId.COBBLESTONE, 2), Ingredient(ItemId.CLAY_BLOCK, 1))),
+
+    CraftingRecipe("azurite_block", ItemId.LAPIS_BLOCK_ITEM, 1, listOf(Ingredient(ItemId.LAPIS_SHARD, 9)), requiresBench = true),
+    CraftingRecipe("emberdust_block", ItemId.REDSTONE_BLOCK_ITEM, 1, listOf(Ingredient(ItemId.REDSTONE_DUST, 9)), requiresBench = true),
+    CraftingRecipe("copper_block", ItemId.COPPER_BLOCK_ITEM, 1, listOf(Ingredient(ItemId.COPPER_INGOT, 9)), requiresBench = true),
+    CraftingRecipe("iron_block", ItemId.IRON_BLOCK_ITEM, 1, listOf(Ingredient(ItemId.IRON_INGOT, 9)), requiresBench = true),
+    CraftingRecipe("gold_block", ItemId.GOLD_BLOCK_ITEM, 1, listOf(Ingredient(ItemId.GOLD_INGOT, 9)), requiresBench = true),
+    CraftingRecipe("diamond_block", ItemId.DIAMOND_BLOCK_ITEM, 1, listOf(Ingredient(ItemId.DIAMOND_GEM, 9)), requiresBench = true),
+    CraftingRecipe("emerald_block", ItemId.EMERALD_BLOCK_ITEM, 1, listOf(Ingredient(ItemId.EMERALD_GEM, 9)), requiresBench = true),
+    CraftingRecipe("quartz_block", ItemId.QUARTZ_BLOCK_ITEM, 1, listOf(Ingredient(ItemId.QUARTZ_SHARD, 4))),
+    CraftingRecipe("tidal_prismarine", ItemId.PRISMARINE_ITEM, 2, listOf(Ingredient(ItemId.QUARTZ_SHARD, 4), Ingredient(ItemId.COPPER_INGOT, 2)), requiresBench = true),
+    CraftingRecipe("deep_prismarine", ItemId.DARK_PRISMARINE_ITEM, 2, listOf(Ingredient(ItemId.PRISMARINE_ITEM, 2), Ingredient(ItemId.COAL, 1)), requiresBench = true),
+
+    // ---- Smelting: charcoal, seared meat (the smelter finally earns its keep)
+    CraftingRecipe("charcoal", ItemId.CHARCOAL, 1, listOf(Ingredient(ItemId.OAK_TIMBER, 1)), requiresSmelter = true),
+    CraftingRecipe("sear_beef", ItemId.COOKED_BEEF, 1, listOf(Ingredient(ItemId.RAW_BEEF, 1)), requiresSmelter = true),
+    CraftingRecipe("roast_pork", ItemId.COOKED_PORK, 1, listOf(Ingredient(ItemId.PORKCHOP, 1)), requiresSmelter = true),
+    CraftingRecipe("roast_fowl", ItemId.COOKED_CHICKEN, 1, listOf(Ingredient(ItemId.RAW_CHICKEN, 1)), requiresSmelter = true),
+
+    // ---- Tool tiers: iron, gold, diamond and aetherite, the whole reference ladder
+    CraftingRecipe("iron_axe", ItemId.IRON_AXE, 1, listOf(Ingredient(ItemId.IRON_INGOT, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("iron_blade", ItemId.IRON_BLADE, 1, listOf(Ingredient(ItemId.IRON_INGOT, 2), Ingredient(ItemId.STICK, 1)), requiresBench = true),
+    CraftingRecipe("aether_axe", ItemId.AETHER_AXE, 1, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("aether_spade", ItemId.AETHER_SHOVEL, 1, listOf(Ingredient(ItemId.AETHERITE_CRYSTAL, 1), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("gold_pick", ItemId.GOLD_PICKAXE, 1, listOf(Ingredient(ItemId.GOLD_INGOT, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("gold_axe", ItemId.GOLD_AXE, 1, listOf(Ingredient(ItemId.GOLD_INGOT, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("gold_blade", ItemId.GOLD_BLADE, 1, listOf(Ingredient(ItemId.GOLD_INGOT, 2), Ingredient(ItemId.STICK, 1)), requiresBench = true),
+    CraftingRecipe("gold_shovel", ItemId.GOLD_SHOVEL, 1, listOf(Ingredient(ItemId.GOLD_INGOT, 1), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("diamond_pick", ItemId.DIAMOND_PICKAXE, 1, listOf(Ingredient(ItemId.DIAMOND_GEM, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("diamond_axe", ItemId.DIAMOND_AXE, 1, listOf(Ingredient(ItemId.DIAMOND_GEM, 3), Ingredient(ItemId.STICK, 2)), requiresBench = true),
+    CraftingRecipe("diamond_blade", ItemId.DIAMOND_BLADE, 1, listOf(Ingredient(ItemId.DIAMOND_GEM, 2), Ingredient(ItemId.STICK, 1)), requiresBench = true),
+    CraftingRecipe("diamond_shovel", ItemId.DIAMOND_SHOVEL, 1, listOf(Ingredient(ItemId.DIAMOND_GEM, 1), Ingredient(ItemId.STICK, 2)), requiresBench = true),
 )

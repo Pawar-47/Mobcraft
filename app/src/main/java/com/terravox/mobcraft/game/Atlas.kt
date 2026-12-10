@@ -116,6 +116,56 @@ object Atlas {
         }
     }
 
+    /** Bark sides plus a ringed cross-section, so a log reads correctly from above and below. */
+    private fun paintLog(sideTile: Int, topTile: Int, bark: Int, ring: Int) {
+        drawTile(sideTile) { x, y, r ->
+            val streak = (x * 5 + (y / 3) * 3) % 11 == 0
+            shade(if (streak) ring else bark, 0.86 + r * 0.24)
+        }
+        drawTile(topTile) { x, y, r ->
+            val d = sqrt((x - 7.5) * (x - 7.5) + (y - 7.5) * (y - 7.5))
+            when {
+                d > 6.6 -> flat(ring)
+                d % 2.6 < 1.0 -> shade(bark, 0.94 + r * 0.12)
+                else -> shade(bark, 0.78 + r * 0.18)
+            }
+        }
+    }
+
+    /** Neutral canopy pixels; the mesher multiplies the biome foliage tint over them. */
+    private fun paintLeaves(tile: Int, base: Int) {
+        drawTile(tile) { x, y, r ->
+            val gap = (x * 3 + y * 5) % 7 == 0 && r > 0.72
+            if (gap) shade(base, 0.68 + r * 0.2) else shade(base, 0.86 + r * 0.26)
+        }
+    }
+
+    /** Pressed-shard block: a beveled plate with embedded glints. */
+    private fun paintMineralBlock(tile: Int, base: Int, glint: Int) {
+        drawTile(tile) { x, y, r ->
+            val edge = x == 0 || x == 15 || y == 0 || y == 15
+            val glintPixel = (x * 7 + y * 5) % 13 == 0
+            when {
+                edge -> shade(base, 0.7 + r * 0.2)
+                glintPixel -> flat(glint)
+                else -> shade(base, 0.92 + r * 0.16)
+            }
+        }
+    }
+
+    /** Metal plate: four quadrants split by seams, with a bright bevel. */
+    private fun paintMetalBlock(tile: Int, base: Int) {
+        drawTile(tile) { x, y, r ->
+            val seam = x == 7 || x == 8 || y == 7 || y == 8
+            val bevel = x == 0 || y == 0 || x == 15 || y == 15
+            when {
+                bevel -> shade(base, 1.12)
+                seam -> shade(base, 0.72)
+                else -> shade(base, 0.9 + r * 0.2 + if (x < 7 && y < 7) 0.06 else 0.0)
+            }
+        }
+    }
+
     /** Builds the atlas lazily and returns the shared bitmap. */
     @Volatile
     private var bitmap: Bitmap? = null
@@ -344,6 +394,80 @@ object Atlas {
             drawTile(57) { x, y, r ->
                 shade(0xc8d4c2, 0.85 + r * 0.22 + ((x xor y) and 1) * 0.06)
             }
+
+            // 58..66: the other timber species — bark with a ringed cross-section
+            paintLog(58, 59, 0xdcd8cc, 0x8f8a7b) // birch: pale bark
+            paintLog(61, 62, 0x5a3d24, 0x33200f) // spruce: dark bark
+            paintLog(64, 65, 0x3a281a, 0x1d1409) // umbra: nearly black bark
+            // Canopies stay neutral so the biome foliage tint decides their green
+            paintLeaves(60, 0xc8d6c4)
+            paintLeaves(63, 0xb9cabb)
+            paintLeaves(66, 0xb2c4b4)
+
+            // 67..74: cut stone, brick and polished blocks
+            drawTile(67) { x, y, r ->
+                val mortar = y % 8 == 0 || (x + (y / 8) * 8) % 16 == 0
+                if (mortar) flat(0x6d7178) else shade(0x8b8f96, 0.88 + r * 0.16)
+            }
+            drawTile(68) { x, y, r ->
+                val mortar = y % 8 == 0 || (x + (y / 8) * 8) % 16 == 0
+                when {
+                    mortar -> flat(0x5b6357)
+                    (x * 3 + y * 5) % 11 == 0 && r > 0.6 -> shade(0x6f8a5c, 0.9 + r * 0.2)
+                    else -> shade(0x84887f, 0.88 + r * 0.16)
+                }
+            }
+            drawTile(69) { x, y, r ->
+                val mortar = y % 4 == 0 || (x + (y / 4) * 8) % 16 == 0
+                if (mortar) flat(0x8b7a68) else shade(0xa5664a, 0.88 + r * 0.18)
+            }
+            drawTile(70) { _, _, r -> shade(0x8d9198, 0.95 + r * 0.08) }
+            drawTile(71) { x, y, r ->
+                val speck = (x * 5 + y * 3) % 13 == 0
+                shade(if (speck) 0xb08a78 else 0x9a7a6a, 0.9 + r * 0.14)
+            }
+            drawTile(72) { x, y, r ->
+                val speck = (x * 3 + y * 7) % 11 == 0
+                shade(if (speck) 0x9aa0a6 else 0x7f858c, 0.9 + r * 0.14)
+            }
+            drawTile(73) { x, y, r ->
+                val speck = (x * 7 + y * 3) % 12 == 0
+                shade(if (speck) 0x8e949a else 0xd0d4d8, 0.93 + r * 0.1)
+            }
+            drawTile(74) { x, y, r ->
+                val mortar = (x % 5 == 0 && y % 4 < 3) || y % 4 == 0
+                when {
+                    mortar -> flat(0x4f5a4c)
+                    (x * 3 + y) % 9 == 0 && r > 0.55 -> shade(0x5c7d4e, 0.88 + r * 0.2)
+                    else -> shade(0x76807a, 0.86 + r * 0.2)
+                }
+            }
+
+            // 75..84: mineral blocks — pressed shards, metal plates and prismarine scales
+            paintMineralBlock(75, 0x2f5fc4, 0x8fb8ff) // azurite
+            paintMineralBlock(76, 0xb42a1e, 0xff7a63) // emberdust
+            paintMetalBlock(77, 0xc0703f) // copper
+            paintMetalBlock(78, 0xd3dae2) // iron
+            paintMetalBlock(79, 0xf7c948) // gold
+            paintMineralBlock(80, 0x5fd8ea, 0xe0f7ff) // prism diamond
+            paintMineralBlock(81, 0x2fbf60, 0x9bf7b4) // emerald
+            drawTile(82) { x, y, r ->
+                val vein = (x * 2 + y * 3) % 17 == 0
+                shade(if (vein) 0xd6d2c6 else 0xeeeae0, 0.96 + r * 0.06)
+            }
+            drawTile(83) { x, y, r ->
+                val scale = (x / 4 + y / 4) % 2 == 0
+                shade(if (scale) 0x5aa89b else 0x468b80, 0.9 + r * 0.16)
+            }
+            drawTile(84) { x, y, r ->
+                val scale = (x / 4 + y / 4) % 2 == 0
+                shade(if (scale) 0x35665e else 0x274f49, 0.9 + r * 0.16)
+            }
+
+            // 85..87: the new seams, same ore painter as the original minerals
+            drawOre(85, 0x8c929a, 0x2f5fc4, 0x8fb8ff) // azurite
+            drawOre(86, 0x8c929a, 0x9c1b12, 0xff6a4a) // emberdust
+            drawOre(87, 0x8c929a, 0xd8d3c6, 0xfffdf5) // quartz
 
         painted = true
     }

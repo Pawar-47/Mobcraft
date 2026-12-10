@@ -1288,7 +1288,7 @@ class GameActivity : Activity(), VoxelGame.Callbacks {
             // Vanilla-style creative build menu: items grouped into familiar categories, each
             // entry drawn with its real block/item icon in a slot frame (tap the slot to add).
             val categories = listOf(
-                "building" to "BUILDING BLOCKS",
+                "block" to "BUILDING BLOCKS",
                 "resource" to "ORES & MATERIALS",
                 "tool" to "TOOLS",
                 "food" to "FOOD",

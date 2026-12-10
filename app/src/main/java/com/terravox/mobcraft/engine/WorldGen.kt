@@ -16,7 +16,7 @@ const val WORLD_MAX_Y = 112 // exclusive
 const val WORLD_HEIGHT = WORLD_MAX_Y - WORLD_MIN_Y // 128
 const val SUBCHUNKS_Y = WORLD_HEIGHT / CHUNK_SIZE // 8
 const val SEA_LEVEL = 32
-const val GENERATOR_VERSION = 3
+const val GENERATOR_VERSION = 4
 
 /** Share of exposed mountain columns that show a mineral outcrop on their surface. */
 private const val OUTCROP_CHANCE = 0.06
@@ -382,26 +382,46 @@ class WorldGenerator(seed: String) {
                     if (roll > bDef.treeDensity * 14) continue
                     if (isCaveCarved(tx, col.surfaceY - 1, tz, col.surfaceY)) continue
 
-                    val trunkBlock = when (bDef.treeKind) {
+                    // Mixed woodland: a forest of oaks also grows birches and the odd umbra oak,
+                    // so one biome holds several timber species exactly like the reference.
+                    val speciesRoll = vegRng.next()
+                    val kind = when {
+                        bDef.treeKind == "oak" && speciesRoll > 0.70 ->
+                            if (speciesRoll > 0.87) "dark" else "birch"
+                        bDef.treeKind == "pine" && speciesRoll > 0.82 -> "spruce"
+                        else -> bDef.treeKind
+                    }
+
+                    val trunkBlock = when (kind) {
                         "pine" -> BlockId.PINE_TIMBER
+                        "birch" -> BlockId.BIRCH_TIMBER
+                        "spruce" -> BlockId.SPRUCE_TIMBER
+                        "dark" -> BlockId.DARK_TIMBER
                         "acacia" -> BlockId.ACACIA_TIMBER
                         "jungle" -> BlockId.JUNGLE_TIMBER
                         else -> BlockId.OAK_TIMBER
                     }
-                    val leafBlock = when (bDef.treeKind) {
+                    val leafBlock = when (kind) {
                         "pine" -> BlockId.PINE_LEAVES
+                        "birch" -> BlockId.BIRCH_LEAVES
+                        "spruce" -> BlockId.SPRUCE_LEAVES
+                        "dark" -> BlockId.DARK_LEAVES
                         "acacia" -> BlockId.ACACIA_LEAVES
                         "jungle" -> BlockId.JUNGLE_LEAVES
                         else -> BlockId.OAK_LEAVES
                     }
 
-                    val finalH = if (bDef.treeKind == "jungle") treeHeight + 3 else treeHeight
+                    val finalH = when (kind) {
+                        "jungle" -> treeHeight + 3
+                        "dark" -> treeHeight + 1
+                        else -> treeHeight
+                    }
                     val baseY = col.surfaceY + 1
                     for (h in 0 until finalH) {
                         setAt(tx - baseX, baseY + h, tz - baseZ, trunkBlock)
                     }
 
-                    if (bDef.treeKind == "pine") {
+                    if (kind == "pine") {
                         for (dy in 2..finalH + 1) {
                             val r = if (dy >= finalH) 1 else if (dy <= 3) 2 else 1
                             for (dz in -r..r) {
@@ -414,7 +434,7 @@ class WorldGenerator(seed: String) {
                                 }
                             }
                         }
-                    } else if (bDef.treeKind == "acacia") {
+                    } else if (kind == "acacia") {
                         val topY = baseY + finalH
                         for (dz in -2..2) {
                             for (dx in -2..2) {
