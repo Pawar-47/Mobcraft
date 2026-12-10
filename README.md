@@ -8,7 +8,7 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 - Voxel lighting: vertical sky light with depth falloff (dark caves) + radial lantern light,
   baked into mesher vertex colors; day/night cycle drives global brightness.
 - Sky: sun and moon billboards on a 20° arc (`SunCycle`) over a **20-minute** day/night cycle
-  (`SkyCycle`-slow drift), rotating star field, and an organic cloud field: two-octave value noise
+  (`SunCycle.DAY_SECONDS`), rotating star field, and an organic cloud field: two-octave value noise
   banks with real gaps, per-cell altitude and thickness so the layer has depth, and a slow eastward
   drift (0.9 blocks/s) in one dynamic buffer.
 - Sunlight: directional sun light with a warm colour near the horizon fading to white at noon, a
