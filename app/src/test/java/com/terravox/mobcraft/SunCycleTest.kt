@@ -78,7 +78,7 @@ class SunCycleTest {
         val noon = FloatArray(3)
         SunCycle.sunlightColor(0.5, noon)
 
-        assertEquals("sunlight must stay red-led at noon", 1.0f, noon[0], 1e-6f)
+        assertTrue("sunlight must stay red-led at noon", noon[0] == 1.0f)
         assertTrue("a low sun must be warm (low blue)", dawn[2] < noon[2] - 0.2f)
         assertTrue("a low sun must be warmer than yellow-white", dawn[1] < noon[1])
         assertTrue("the sun must never go negative", dawn[2] > 0.3f)
