@@ -203,11 +203,13 @@ class WildlifeManager {
                         // Minecraft-style passive roster: cows & pigs joined the plains,
                         // chickens scratch around the meadows.
                         when (Math.random()) {
-                            in 0.00..0.20 -> "stag"
-                            in 0.20..0.40 -> "sheep"
-                            in 0.40..0.60 -> "cow"
-                            in 0.60..0.75 -> "pig"
-                            in 0.75..0.88 -> "chicken"
+                            in 0.00..0.14 -> "stag"
+                            in 0.14..0.32 -> "sheep"
+                            in 0.32..0.52 -> "cow"
+                            in 0.52..0.64 -> "pig"
+                            in 0.64..0.74 -> "chicken"
+                            in 0.74..0.86 -> "hare"
+                            in 0.86..0.94 -> "wolf"
                             else -> "boar"
                         }
                     }
@@ -224,7 +226,11 @@ class WildlifeManager {
                     "wander",
                     2 + Math.random() * 3,
                     0.0,
-                    hp = if (species == "chicken") 4 else 8,
+                    hp = when (species) {
+                        "chicken", "hare" -> 4
+                        "wolf" -> 12
+                        else -> 8
+                    },
                 )
                 creatures.add(c)
                 return
@@ -266,6 +272,9 @@ class WildlifeManager {
                         "cow" -> Pair(ItemId.RAW_BEEF, 2)
                         "pig" -> Pair(ItemId.PORKCHOP, 2)
                         "chicken" -> Pair(ItemId.RAW_CHICKEN, 1)
+                        "hare" -> Pair(ItemId.RAW_CHICKEN, 1)
+                        "wolf" -> Pair(ItemId.RAW_BEEF, 1)
+                        "sheep" -> Pair(ItemId.WOOL_WHITE_ITEM, 1)
                         "boar" -> Pair(ItemId.PORKCHOP, 1)
                         else -> Pair(ItemId.RAW_BEEF, 1)
                     }

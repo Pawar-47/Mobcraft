@@ -120,6 +120,8 @@ object Figures {
             "cow" -> 0x4a3a30
             "pig" -> 0xf0a0a8
             "chicken" -> 0xf2f2ee
+            "hare" -> 0x9a8470
+            "wolf" -> 0x7d838c
             else -> 0x5c4438 // boar
         }
         val accentHex = when (species) {
@@ -128,6 +130,8 @@ object Figures {
             "cow" -> 0xf2efe6
             "pig" -> 0xc9798a
             "chicken" -> 0xe8b428
+            "hare" -> 0xe4dccb
+            "wolf" -> 0xd8dde4
             else -> 0x2f2521
         }
         val coat = boxColor(coatHex)
@@ -139,26 +143,47 @@ object Figures {
             "cow" -> 0.60
             "pig" -> 0.58
             "chicken" -> 0.34
+            "hare" -> 0.44
+            "wolf" -> 0.56
             else -> 0.52
         }
-        val torsoH = if (species == "chicken") 0.34 else 0.48
+        val torsoH = when (species) {
+            "chicken" -> 0.34
+            "hare" -> 0.38
+            else -> 0.48
+        }
         val torsoD = when (species) {
             "cow" -> 0.95
             "pig" -> 0.92
             "chicken" -> 0.45
+            "hare" -> 0.60
+            "wolf" -> 0.90
             else -> 0.92
         }
-        val torsoY = if (species == "chicken") 0.42 else 0.62
+        val torsoY = when (species) {
+            "chicken" -> 0.42
+            "hare" -> 0.50
+            else -> 0.62
+        }
         figure.addPart(BoxPart(0.0, torsoY, 0.0, 0.0, 0.0, 0.0, torsoW, torsoH, torsoD, coat))
         val tailZ = -(torsoD / 2)
         figure.addPart(BoxPart(0.0, torsoY + 0.1, tailZ, 0.0, 0.0, 0.0, 0.16, 0.16, 0.16, accent))
 
         val legW = if (species == "chicken") 0.07 else 0.15
-        val legH = if (species == "chicken") 0.22 else 0.42
-        val legX = if (species == "chicken") 0.09 else 0.18
+        val legH = when (species) {
+            "chicken" -> 0.22
+            "hare" -> 0.28
+            else -> 0.42
+        }
+        val legX = when (species) {
+            "chicken" -> 0.09
+            "hare" -> 0.14
+            else -> 0.18
+        }
         val legZ = when (species) {
             "cow", "pig" -> 0.3
             "chicken" -> 0.12
+            "hare" -> 0.20
             else -> 0.3
         }
         val legY = legH / 2
@@ -173,11 +198,18 @@ object Figures {
             "cow" -> 0.95
             "pig" -> 0.85
             "chicken" -> 0.68
+            "hare" -> 0.76
+            "wolf" -> 0.74
             else -> 0.72
         }
         val headPivotX = 0.0
         val headPivotZ = torsoD / 2
-        val headSize = if (species == "chicken") 0.22 else 0.34
+        val headSize = when (species) {
+            "chicken" -> 0.22
+            "hare" -> 0.26
+            "wolf" -> 0.36
+            else -> 0.34
+        }
         val headParts = ArrayList<BoxPart>()
         headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.0, 0.0, 0.0, headSize, headSize, headSize * 1.15, if (species == "sheep") accent else coat)))
         if (species != "chicken") {
@@ -202,6 +234,21 @@ object Figures {
             val horn = boxColor(0xe4d5b7)
             headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, -0.20, 0.18, 0.0, 0.06, 0.14, 0.06, horn)))
             headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.20, 0.18, 0.0, 0.06, 0.14, 0.06, horn)))
+        }
+        if (species == "hare") {
+            // Long upright ears, the one silhouette that tells a hare from a rabbit-sized lump
+            val earInner = boxColor(0xe8c8bc)
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, -0.08, 0.30, -0.02, 0.06, 0.26, 0.05, accent, rotZ = 0.16)))
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.08, 0.30, -0.02, 0.06, 0.26, 0.05, accent, rotZ = -0.16)))
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, -0.08, 0.30, 0.0, 0.03, 0.20, 0.03, earInner, rotZ = 0.16)))
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.08, 0.30, 0.0, 0.03, 0.20, 0.03, earInner, rotZ = -0.16)))
+        }
+        if (species == "wolf") {
+            // Pointed ears and a longer snout make the wolf read at a glance
+            val snout = figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.0, -0.06, headSize * 0.95, 0.20, 0.16, 0.22, accent))
+            headParts.add(snout)
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, -0.12, 0.20, -0.02, 0.08, 0.14, 0.05, accent, rotZ = 0.22)))
+            headParts.add(figure.addPart(BoxPart(headPivotX, headPivotY, headPivotZ, 0.12, 0.20, -0.02, 0.08, 0.14, 0.05, accent, rotZ = -0.22)))
         }
 
         return FigureWithLimbs(figure, listOf(legL1, legL2, legL3, legL4), emptyList(), headParts)

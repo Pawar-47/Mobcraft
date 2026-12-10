@@ -22,7 +22,8 @@ Mojang assets. The original web validation prototype lives in [`web-prototype/`]
 - Progressive block-crack overlay while mining (4 stages), wireframe target highlight.
 - Item drop entities: blocks broken and mobs killed drop spinning/bobbing mini-cubes with
   magnet pickup ("pop" SFX); falling sand & gravel with support checks.
-- Passive wildlife (stag, sheep, boar, cow, pig, chicken) that flee when hit and drop meat;
+- Passive wildlife (stag, sheep, cow, pig, chicken, boar, hare, wolf) that flee when hit and drop
+  meat — sheep now shear into white wool, the wolf hits harder and takes more to bring down;
   hostile night mobs: Crag Stalkers and Minecraft-style Zombies with raised arms.
 - Tools: pickaxes, axes, spades (shovels), swords across timber/cobble/gilded/forged iron/prism
   diamond/aetherite tiers with mining speeds and durability; food with hunger restore (berries,
